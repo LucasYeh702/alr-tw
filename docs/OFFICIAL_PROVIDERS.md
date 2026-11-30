@@ -87,6 +87,6 @@ canonical JID／正式字號回查官方來源。
 - 到期或驗證衝突的 evidence 不可支援 final answer；
 - `as_of_date`／修法前查詢在本版無法完整支援時會 fail closed。
 
-## RC4 本機裁判資料包
+## 本機裁判資料包
 
 除官方即時來源與既有本機介面外，1.x 提供 `DataPackJudgmentProvider`。它驗證外部金鑰認證的完整 SQLite 映像、範圍及期限，搜尋仍為候選，精確回查才產生可信快取。它不進行網路回退，其他來源仍沿用原本行為；詳見 [1.0 功能與限制](V1_RELEASE.md)。

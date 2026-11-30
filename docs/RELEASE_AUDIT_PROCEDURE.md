@@ -84,7 +84,7 @@ python -m zipfile -l "dist/$VERSION/alr_tw-${VERSION}-py3-none-any.whl"
 - 一條中央法規；
 - 一件憲法裁判；
 - 一次普通裁判關鍵字搜尋、正式字號解析 JID 與官方全文下載；
-- 一次 TLR health 與安全 query；
+- 使用安全注入的 TLR key 執行一次 TLR health 與安全 query；沒有可用 key 時，依 synthetic transport 驗證 401 分類、普通裁判官方回退及降級標示，並將真實服務實跑記為未執行；
 - 以 release-scope 的通用契約法 fixture 測一次 quick single-roundtrip，記錄候選數、
   官方驗證數、truncation、finalization posture 與 elapsed time，不保存全文；
 - 一次官方 unavailable／WAF-blocked／not-found 分類。
@@ -108,6 +108,12 @@ python -m zipfile -l "dist/$VERSION/alr_tw-${VERSION}-py3-none-any.whl"
 公開 remote 不得存在 `v*-rc*` tag；private-only policy／governance／review artifact path 必須由公開
 邊界 checker 拒絕。正式 public commit 必須直接以當時的 public `main` 為 parent，且
 不得與 private RC commit 共用 SHA。
+
+發布前另須符合下列規則（資料邊界見 [Public / Private Boundary](PUBLIC_PRIVATE_BOUNDARY.md)）：
+
+- Commit 與 tagger 使用公開 no-reply 身分；commit／tag message 不得包含私有案例、路徑或內部識別碼。
+- 只推送逐一指名且已掃描的 commit／branch／tag；不得使用 `git push --all`、`--mirror` 或裸 `--tags`。
+- 推送前檢查 git notes、replace refs、Git LFS 與 submodule，確認沒有夾帶未審查內容。
 
 Tag 前重新執行 A–F，並在
 [公開發布檢查結果](V1_RELEASE_GATE_RESULTS.md) 記錄日期、commit、
