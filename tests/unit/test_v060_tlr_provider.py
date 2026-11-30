@@ -201,6 +201,32 @@ def test_tlr_search_returns_candidate_only_source() -> None:
     assert "TLR_HIT_EXCERPT_IS_NOT_EVIDENCE" in sources[0].warnings
 
 
+def test_tlr_uses_rest_root_and_sends_configured_bearer_key() -> None:
+    transport = FixtureTlrTransport([_search_response()])
+    provider = TlrSemanticRecallProvider(
+        credential="synthetic-tlr-key",
+        transport=transport,
+    )
+
+    asyncio.run(provider.search("勞動契約加班費舉證責任"))
+
+    url, _, headers = transport.posts[0]
+    assert url == "https://tlr.dr-legal.com.tw/v1/search"
+    assert headers["Authorization"] == "Bearer synthetic-tlr-key"
+
+
+def test_tlr_custom_rest_base_url_is_used_without_mcp_suffix() -> None:
+    transport = FixtureTlrTransport([_search_response()])
+    provider = TlrSemanticRecallProvider(
+        base_url="https://tlr.example.test/custom/",
+        transport=transport,
+    )
+
+    asyncio.run(provider.search("勞動契約加班費舉證責任"))
+
+    assert transport.posts[0][0] == "https://tlr.example.test/custom/v1/search"
+
+
 def test_tlr_privacy_block_makes_no_network_call() -> None:
     transport = FixtureTlrTransport([_search_response()])
     provider = TlrSemanticRecallProvider(transport=transport)

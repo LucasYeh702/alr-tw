@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from datetime import UTC, datetime
 from typing import Any
 
@@ -29,13 +30,51 @@ def _registered_law_digests(
     return evidence_ids, {evidence[key].source_id for key in evidence_ids}
 
 
-def _text_ranges(text: str, claim: str) -> tuple[list[dict[str, int]], bool]:
+def _claim_projection(text: str) -> tuple[str, list[tuple[int, int]]]:
+    width_map = {code: code - 0xFEE0 for code in range(0xFF01, 0xFF5F)}
+
+    # Project whole canonical clusters, retaining original Unicode offsets.
+    # NFKC is intentionally not used: compatibility symbols are not equivalent.
+    projected: list[str] = []
+    offsets: list[tuple[int, int]] = []
+    start = 0
+    while start < len(text):
+        end = start + 1
+        while end < len(text) and (
+            unicodedata.category(text[end]).startswith("M")
+            or unicodedata.normalize("NFC", text[start:end + 1]) != (
+                unicodedata.normalize("NFC", text[start:end])
+                + unicodedata.normalize("NFC", text[end])
+            )
+        ):
+            end += 1
+        normalized_cluster = unicodedata.normalize("NFC", text[start:end]).translate(width_map)
+        cluster = "".join(char for char in normalized_cluster if char == "\n" or not char.isspace())
+        projected.extend(cluster)
+        offsets.extend([(start, end)] * len(cluster))
+        start = end
+    return "".join(projected), offsets
+
+
+def _text_ranges(
+    text: str, claim: str, *, projection: tuple[str, list[tuple[int, int]]] | None = None,
+) -> tuple[list[dict[str, int]], bool]:
+    from .service import _binding_coverage_text
+
+    normalized, offsets = projection if projection is not None else _claim_projection(text)
+    target = _binding_coverage_text(claim)
+    if not target:
+        return [], False
     ranges: list[dict[str, int]] = []
-    position = text.find(claim)
-    while position >= 0 and len(ranges) < 32:
-        ranges.append({"start": position, "end": position + len(claim)})
-        position = text.find(claim, position + 1)
-    return ranges, position >= 0
+    position = normalized.find(target)
+    while position >= 0:
+        start, end = offsets[position][0], offsets[position + len(target) - 1][1]
+        if _binding_coverage_text(text[start:end]) == target:
+            if len(ranges) == 32:
+                return ranges, True
+            ranges.append({"start": start, "end": end})
+        position = normalized.find(target, position + 1)
+    return ranges, False
 
 
 def review_draft(
@@ -93,7 +132,11 @@ def review_draft(
     if not privacy.allowed:
         base["blockers"] = ["ANSWER_CONTAINS_SENSITIVE_DATA"]
         return base
-    if any(binding.claim_text not in answer_text for binding in bindings):
+    projection = _claim_projection(answer_text)
+    binding_ranges = [
+        _text_ranges(answer_text, binding.claim_text, projection=projection) for binding in bindings
+    ]
+    if any(not ranges for ranges, _ in binding_ranges):
         raise ValueError("DRAFT_CLAIM_NOT_IN_TEXT")
     # Reuse the strict gate's role and claim mappings, without invoking or
     # persisting a final validation decision.
@@ -133,7 +176,7 @@ def review_draft(
         "unsupported": "縮小主張範圍或補上同次研究中的直接證據。",
     }
     annotations = []
-    for binding in bindings:
+    for binding, (ranges, ranges_truncated) in zip(bindings, binding_ranges, strict=True):
         # Labels are server derived, never accepted from the caller. A verified
         # reference does not imply that it supports this claim or its role.
         references = []
@@ -154,11 +197,8 @@ def review_draft(
                     "claim_support_authorized": False,
                 }
             )
-        if binding.claim_text not in answer_text:
-            raise ValueError("DRAFT_CLAIM_NOT_IN_TEXT")
         checked = support_by_id[binding.claim_id]
         status = checked.support_status.value
-        ranges, ranges_truncated = _text_ranges(answer_text, binding.claim_text)
         annotations.append(
             {
                 "claim_id": binding.claim_id,

@@ -31,7 +31,7 @@ def test_installed_boundary_guard_rejects_sensitive_file_types(tmp_path: Path, n
     assert find_public_boundary_violations(tmp_path)
 
 
-@pytest.mark.parametrize("text", ["operator@example" + ".local", "LEGAL" + "_PRIVATE_SETTING"])
+@pytest.mark.parametrize("text", ["operator@example" + "." + "local", "LEGAL" + "_PRIVATE_SETTING"])
 def test_installed_boundary_guard_rejects_private_markers(tmp_path: Path, text: str):
     (tmp_path / "demo.txt").write_text(text, encoding="utf-8")
     assert find_public_boundary_violations(tmp_path)
@@ -153,9 +153,18 @@ def test_public_guards_scan_untracked_files_in_git_worktree(tmp_path: Path):
 
 @pytest.mark.parametrize(
     "relative_path",
-    ["PRIVATE_REVIEW_POLICY.md", "REVIEW_GOVERNANCE.md", "reviews/private-review.md"],
+    [
+        "PRIVATE_REVIEW_POLICY.md",
+        "REVIEW_GOVERNANCE.md",
+        "reviews/private-review.md",
+        "scripts/check_private_review.py",
+        "docs/V101_RC4.md",
+        "docs/V101_RC5.md",
+    ],
 )
 def test_public_guards_reject_private_review_files(tmp_path: Path, relative_path: str):
+    assert not (REPO_ROOT / relative_path).exists()
+    assert not (REPO_ROOT / "reviews").exists()
     candidate = tmp_path / relative_path
     candidate.parent.mkdir(parents=True, exist_ok=True)
     candidate.write_text("private review instructions\n", encoding="utf-8")
@@ -307,7 +316,7 @@ def test_current_public_tree_has_no_domain_guard_false_positives():
 def test_public_readmes_share_current_safety_claims():
     for relative in ("README.md", "README.zh-TW.md"):
         text = (REPO_ROOT / relative).read_text(encoding="utf-8")
-        assert "v1.0.0" in text
+        assert "v1.0.1" in text
         assert "本 repo 不包含 LLM，也不包含 agent 實作。" in text
         assert "TLR" in text and "candidate" in text
         assert "blocked" in text and "answer body" in text
@@ -342,7 +351,7 @@ def test_current_public_docs_use_latest_release_identity():
     )
     for relative in current_docs:
         text = (REPO_ROOT / relative).read_text(encoding="utf-8")
-        assert "v1.0.0" in text, relative
+        assert "v1.0.1" in text, relative
         current_text = text.split("## 歷史交付紀錄", 1)[0]
         assert "v0.12.0" not in current_text, relative
         assert "v0.6" not in text, relative
@@ -386,3 +395,50 @@ def test_current_public_docs_do_not_retain_previous_release_identity():
                 line for line in text.splitlines() if not line.startswith("自 v0.10.1 起")
             )
         assert "0.10.1" not in text, relative
+
+
+def test_public_release_upgrade_gate_keeps_public_baselines():
+    workflow = (REPO_ROOT / ".github/workflows/release-gate.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "version: '0.12.0'" in workflow
+    assert "version: '1.0.0'" in workflow
+    assert "632576a1d734b064e7f23c9529401fa587b1c767" in workflow
+    assert "--version 1.0.1" in workflow
+
+
+def test_upgrade_gate_allows_only_tlr_default_change_and_keeps_explicit_override():
+    spec = importlib.util.spec_from_file_location(
+        "smoke_upgrade", REPO_ROOT / "scripts/smoke_upgrade.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    explicit_url = module.EXPLICIT_TLR_BASE_URL
+    rc4_url = module.RC4_DEFAULT_TLR_BASE_URL
+    rc5_url = module.RC5_DEFAULT_TLR_BASE_URL
+    assert_settings_compatible = module.assert_settings_compatible
+
+    assert_settings_compatible(
+        {"tlr_base_url": rc4_url, "retention": 86400},
+        {"tlr_base_url": rc5_url, "retention": 86400},
+        {"tlr_base_url": explicit_url, "retention": 86400},
+        {"tlr_base_url": explicit_url, "retention": 86400},
+    )
+
+    with pytest.raises(AssertionError):
+        assert_settings_compatible(
+            {"tlr_base_url": rc4_url, "retention": 86400},
+            {"tlr_base_url": rc5_url, "retention": 3600},
+            {"tlr_base_url": explicit_url, "retention": 86400},
+            {"tlr_base_url": explicit_url, "retention": 86400},
+        )
+
+    with pytest.raises(AssertionError):
+        assert_settings_compatible(
+            {"tlr_base_url": rc4_url, "retention": 86400},
+            {"tlr_base_url": rc5_url, "retention": 86400},
+            {"tlr_base_url": explicit_url, "retention": 86400},
+            {"tlr_base_url": "https://tlr.example.test/changed", "retention": 86400},
+        )

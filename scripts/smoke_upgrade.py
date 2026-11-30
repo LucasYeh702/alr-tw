@@ -16,6 +16,28 @@ from pathlib import Path
 import runpy
 import sys
 
+RC4_DEFAULT_TLR_BASE_URL = "https://tlr.dr-lawbot.com"
+RC5_DEFAULT_TLR_BASE_URL = "https://tlr.dr-legal.com.tw"
+EXPLICIT_TLR_BASE_URL = "https://tlr.example.test/upgrade"
+
+
+def assert_settings_compatible(
+    old_settings: dict[str, object],
+    current_settings: dict[str, object],
+    old_override_settings: dict[str, object],
+    current_override_settings: dict[str, object],
+) -> None:
+    for key, value in old_settings.items():
+        if key == "tlr_base_url" and value == RC4_DEFAULT_TLR_BASE_URL:
+            assert current_settings[key] == RC5_DEFAULT_TLR_BASE_URL, key
+        else:
+            assert current_settings[key] == value, key
+
+    for key, value in old_override_settings.items():
+        if key == "tlr_base_url":
+            assert value == EXPLICIT_TLR_BASE_URL
+        assert current_override_settings[key] == value, key
+
 
 def without_descriptions(value):
     if isinstance(value, dict):
@@ -46,6 +68,7 @@ def main():
     record = args.root / "upgrade.json"
     env = {"ALR_TW_DATA_MODE": "official_only", "ALR_TW_RETENTION": "24h",
            "ALR_TW_MCP_TOOL_PROFILE": "verified"}
+    override_env = {**env, "ALR_TW_TLR_BASE_URL": EXPLICIT_TLR_BASE_URL}
     if args.phase == "write":
         assert args.fixture is not None
         fixture = runpy.run_path(str(args.fixture))
@@ -84,6 +107,7 @@ def main():
             "evidence": [e.model_dump(mode="json") for e in service.store.list_evidence(run_id)],
             "answer": answer, "bindings": bindings, "previous": previous,
             "settings": Settings.from_env(env).model_dump(mode="json"),
+            "settings_override": Settings.from_env(override_env).model_dump(mode="json"),
             "tools": {t["name"]: without_descriptions(t["inputSchema"])
                       for t in tool_definitions()},
         }, ensure_ascii=False))
@@ -119,7 +143,11 @@ def main():
     # The old persisted result is not relabelled or silently rewritten on opening.
     assert store.get_operation(run_id, "old-validation") == old["previous"]
     current_settings = Settings.from_env(env).model_dump(mode="json")
-    assert all(current_settings[key] == value for key, value in old["settings"].items())
+    current_override_settings = Settings.from_env(override_env).model_dump(mode="json")
+    assert_settings_compatible(
+        old["settings"], current_settings,
+        old["settings_override"], current_override_settings,
+    )
     tools = {t["name"]: without_descriptions(t["inputSchema"]) for t in tool_definitions()}
     for name, schema in old["tools"].items():
         assert name in tools
@@ -134,7 +162,7 @@ def main():
         assert old["baseline_version"] == "0.12.0"
         assert str(exc) == "OPERATION_REQUEST_MISMATCH"
     else:
-        assert old["baseline_version"] in {"0.14.0rc1", "1.0.0rc1", "1.0.0rc3", "1.0.0rc4", "1.0.0rc5", "1.0.0rc6", "1.0.0rc7"}
+        assert old["baseline_version"] in {"0.14.0rc1", "1.0.0rc1", "1.0.0rc3", "1.0.0rc4", "1.0.0rc5", "1.0.0rc6", "1.0.0rc7", "1.0.0rc8", "1.0.0", "1.0.1rc1", "1.0.1rc2", "1.0.1rc3", "1.0.1rc4"}
         assert replay == old["previous"]
     fresh = service.validate_answer(run_id, old["answer"], "new-validation", now=now,
                                     claim_bindings=old["bindings"])

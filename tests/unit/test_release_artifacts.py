@@ -63,6 +63,7 @@ def test_release_artifact_rejects_tar_link(tmp_path: Path):
     "REVIEW_GOVERNANCE.md", "../outside.txt",
 ])
 def test_sdist_boundaries_use_package_root(tmp_path: Path, name: str):
+    assert not (SCRIPT.parents[1] / name).exists()
     sdist = tmp_path / "alr_tw-0.12.0.tar.gz"
     with tarfile.open(sdist, "w:gz") as archive:
         for relative, data in [("PKG-INFO", METADATA), (name, b"synthetic")]:

@@ -1,9 +1,9 @@
 # ALR-TW Error Codes
 
-> 適用版本：v1.0.0（套件 `1.0.0`）；功能與限制見 [功能與限制](V1_RELEASE.md)。
+> 適用版本：v1.0.1（套件 `1.0.1`）；功能與限制見 [1.0.1 功能與限制](V101_RELEASE.md)。
 
 
-## v1.0.0 contract codes
+## v1.0.1 contract codes
 
 | Code | Meaning |
 |---|---|
@@ -26,7 +26,7 @@
 | `HISTORICAL_LAW_NORMATIVE_ROLE_MISMATCH` | 法條版本 source role 不是 normative text |
 | `HISTORICAL_LAW_SOURCE_ROLE_INVALID` | Provider 回傳的法條／立法資料分類無法安全驗證 |
 
-## v1.0.0 provider and research codes
+## v1.0.1 provider and research codes
 
 | Code | Meaning |
 |---|---|
@@ -107,7 +107,7 @@
 | `COUNTER_AUTHORITY_COVERAGE_INCOMPLETE` | 未執行、未完成或失敗的反面見解搜尋必須揭露 |
 | `PROCEDURAL_POSTURE_UNRESOLVED` | 程序階段尚未確認 |
 
-## v1.0.0 applicability and authority-lineage codes
+## v1.0.1 applicability and authority-lineage codes
 
 | Code | Meaning |
 |---|---|
@@ -137,7 +137,7 @@
 | `AUTHORITY_LINEAGE_NOT_FOUND_IS_BOUNDED_ONLY` | `not_found_in_scope` 僅限 bounded scope，不支持全球不存在主張 |
 | `NEGATIVE_TREATMENT_SEMANTIC_CLASSIFICATION_NOT_PERFORMED` | Provider treatment 尚未經 semantic opposition classifier |
 
-## v1.0.0 public-law provider and SDK codes
+## v1.0.1 public-law provider and SDK codes
 
 | Code | Meaning |
 |---|---|
@@ -206,7 +206,7 @@
 `LIVE_TRUSTSTORE_REQUIRED` 與 `OFFICIAL_TLS_VERIFICATION_FAILED` 是
 `alr-tw doctor --live`／official transport 的部署診斷，不表示法源查無資料。
 
-## v1.0.0 semantic-verifier plugin codes
+## v1.0.1 semantic-verifier plugin codes
 
 | Code | Meaning |
 |---|---|
@@ -238,7 +238,7 @@
 | `SEMANTIC_VERIFIER_TARGET_DUPLICATED` | plugin 對同一 target 回傳多筆 finding |
 | `SEMANTIC_VERIFIER_TARGET_COVERAGE_PARTIAL` | completed plugin 結果未涵蓋所有 requested targets |
 
-## v1.0.0 provider conformance and boundary codes
+## v1.0.1 provider conformance and boundary codes
 
 | Code | Meaning |
 |---|---|
@@ -275,7 +275,7 @@
 | DEPLOYER_CREDENTIALS_FORBIDDEN | 公開套件不得含 credentials |
 | DEPLOYER_DEPLOYMENT_PARAMETERS_FORBIDDEN | 公開套件不得含 deployment parameters |
 
-## v1.0.0 legal-analysis domain constraint codes
+## v1.0.1 legal-analysis domain constraint codes
 
 | Code | Meaning |
 |---|---|
@@ -320,7 +320,7 @@ Provider `ERROR`、`NOT_FOUND` 與 degraded／partial 必須分開。外部 outa
 | `PRODUCTION_DATA_EXCLUDED` | Production data is outside public repo | refuse |
 | `SCHEMA_VALIDATION_FAILED` | Input or trace schema invalid | refuse |
 
-## v1.0.0 受管儲存與操作重播
+## v1.0.1 受管儲存與操作重播
 
 | 代碼 | 意義與處置 |
 |---|---|

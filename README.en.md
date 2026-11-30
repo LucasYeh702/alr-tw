@@ -1,13 +1,14 @@
 # ALR-TW: Taiwan Legal Research and Verification Framework
 
 Connect AI agents to Taiwan’s official legal sources with research workflows, source verification, evidence binding, and answer validation.
+Version 1.0.1 updates the hosted TLR REST endpoint and supports an optional Bearer API key. See [TLR configuration](docs/TLR_PROVIDER.md).
 
-Current version: **v1.0.0** (package `1.0.0`). See [1.0 functionality and limits](docs/V1_RELEASE.md). This document describes the 1.0 release.
+Current version is **v1.0.1** (package `1.0.1`). See the [1.0.1 release notes](docs/V101_RELEASE.md) for functionality and limits.
 
 
 [繁體中文](README.zh-TW.md) | English
 
-ALR-TW v1.0.0 is the agent-neutral release of the Taiwan legal research and verification framework. An external agent or LLM may create and advance a research run over MCP and propose issues or authority locators, while source acquisition, research obligations, evidence promotion, answer validation, retention, and purge remain server-owned. The model is civil-law oriented: statutory text and legal time come first; ordinary judgments are classified by court and section role; Constitutional Court majority reasoning is kept separate from individual opinions.
+ALR-TW v1.0.1 is the agent-neutral Taiwan legal research and verification framework. An external agent or LLM may create and advance a research run over MCP and propose issues or authority locators, while source acquisition, research obligations, evidence promotion, answer validation, retention, and purge remain server-owned. The model is civil-law oriented: statutory text and legal time come first; ordinary judgments are classified by court and section role; Constitutional Court majority reasoning is kept separate from individual opinions.
 
 In `hybrid_verified` mode, this project uses [TLR (Taiwan Legal RAG)](https://github.com/aa0101181514/tw-legal-rag) to recall ordinary-judgment candidates, then asks ALR-TW to verify them against Judicial Yuan official full text. The TLR provider can also return typed administrative-interpretation candidates and read long judgment text through bounded paging. No TLR result is final citation evidence by itself.
 
@@ -20,20 +21,18 @@ This project is neither legal advice nor a complete Taiwan legal database.
 
 This repository does not ship an LLM or agent implementation. Planning, tool selection, and natural-language reasoning come from the external caller; ALR-TW supplies auditable tools and deterministic gates. The demo ranking parameters are illustrative test settings, not production ranking configuration.
 
-> v1.0.0 defines a stable research interface (package version `1.0.0`). A qualified professional must still verify every answer against official text, the applicable legal time, and the facts of the matter.
+> A qualified professional must still verify every answer against official text, the applicable legal time, and the facts of the matter.
 
-
-## 1.0 available workflows
+## 1.0.1 available workflows
 
 - Authenticated HTTPS/HMAC exact packs, bounded official historical-law and interpretation commands, quote mapping, and pinned dataset audits.
-- Scope and evidence: [integration record](docs/V1_RELEASE.md).
 
 - `complete-research`: resume bounded research, strictly validate a draft, and reassess revisions with new operation IDs.
 - `review-draft`: read-only internal annotations; no final-answer authorization.
 - `import-pack`: authenticate and import a local judgment pack; activate it with an externally managed trust key.
 - `advise-draft`: explicitly enable a semantic model gateway for revision advice. Advice cannot authorize evidence or answers.
 
-See [1.0 setup and limits](docs/V1_RELEASE.md). Functional readiness comes first; model comparisons remain lower priority.
+See [1.0.1 functionality and limits](docs/V101_RELEASE.md). Functional readiness comes first; model comparisons remain lower priority.
 
 ## Agentic RAG capabilities
 
@@ -50,7 +49,7 @@ User query
   -> validated | qualified | blocked
 ```
 
-The v1.0.0 surface provides legacy `hlExportPDF` and
+The v1.0.1 surface provides legacy `hlExportPDF` and
 `/EXPORTFILE/ExportToPdf.aspx` compatibility, official identity verification
 for five-part TLR document IDs, agent-neutral interoperability, and one unified
 legal-analysis envelope with composable branches for civil substantive law,
@@ -58,7 +57,7 @@ civil procedure, substantive criminal law, criminal procedure, administrative
 law, and constitutional review. The administrative branch contains separate
 legality and remedy tracks.
 These checks validate structure and trust references, not semantic entailment.
-The v1.0.0 surface also includes a provider-neutral applicability resolver for
+The v1.0.1 surface also includes a provider-neutral applicability resolver for
 explicit special/general, superior/inferior, and successor/version metadata;
 authority and judgment-lineage contracts for court level, procedural posture,
 appeal/review edges, and bounded negative-treatment results; and public-law
@@ -76,7 +75,7 @@ support a legal answer. Counter-authority remains bounded lexical candidate
 discovery followed by official verification; there is no semantic opposition
 classifier and no basis for global absence or consensus claims.
 
-The current v1.0.0 contracts also provide an optional semantic
+The current v1.0.1 contracts also provide an optional semantic
 verifier sidecar, common provider conformance, a receipt-aware adapter, and a
 deployer boundary validator. Sidecars remain shadow/advisory-only; provider
 source/evidence references require independent server binding and snapshot
@@ -86,7 +85,7 @@ semantic entailment or legal-answer authorization.
 
 ### Snapshot receipts and bundled-runtime limits
 
-In v1.0.0 the bundled `ResearchService` issues and persists a provider-neutral
+In v1.0.1 the bundled `ResearchService` issues and persists a provider-neutral
 snapshot receipt for each provider's exact, unexpired official/verified-cache
 source and claim-supporting evidence set in the same run. Finalization reads the
 server-owned set and recomputes its material digest; caller-supplied, cross-run,
@@ -144,7 +143,7 @@ External agent asks and drafts
 | `official_only` | Use official sources by default; explicitly enabled remote packs follow deployment configuration |
 | `hybrid_verified` | After a local privacy gate, send a safe query to TLR for recall, then verify candidates against official sources |
 
-In `hybrid_verified`, query text that passes the privacy gate is transmitted to TLR. Do not send personal secrets, unpublished case facts, private contracts, litigation strategy, evidentiary weaknesses, or negotiation limits. See [TLR Provider](docs/TLR_PROVIDER.md) and [Data Policy](DATA_POLICY.md).
+In `hybrid_verified`, query text that passes the privacy gate is transmitted to TLR. The hosted REST API may require a key supplied with `ALR_TW_TLR_API_KEY`; see [TLR Provider](docs/TLR_PROVIDER.md). Do not send personal secrets, unpublished case facts, private contracts, litigation strategy, evidentiary weaknesses, or negotiation limits. See also [Data Policy](DATA_POLICY.md).
 
 ### Quick mode
 
@@ -203,7 +202,7 @@ bound to passages from the same run. See the [workflow guide](docs/RESEARCH_WORK
 and [research-task evaluation](docs/RESEARCH_TASK_EVALUATION.md) (Traditional Chinese).
 The 36 authored tasks await expert review; engineering tests do not establish legal accuracy.
 
-## v1.0.0 MCP tools
+## v1.0.1 MCP tools
 
 | Tool | Purpose |
 |---|---|
@@ -390,11 +389,11 @@ entailment or semantic opposition classification.
 
 ALR-TW is provided for software architecture, research, and testing. It is not legal advice, a legal service, or a case-specific conclusion, and it does not guarantee completeness, accuracy, currency, or applicability.
 
-### v1.0.0 acceptance
+### v1.0.1 acceptance
 
-See [1.0 acceptance](docs/V1_RELEASE.md) for the current scope and
+See [1.0.1 functionality and limits](docs/V101_RELEASE.md) for the current scope and
 measurement limits. Managed storage now requires POSIX safe-open capabilities; unsupported
-platforms fail explicitly. Bounded human checks do not establish general legal accuracy.
+platforms fail explicitly. Prior bounded human checks do not establish general legal accuracy.
 
 ## macOS 同步目錄與研究儲存
 

@@ -1,4 +1,4 @@
-"""Fail-closed environment configuration for the v1.0.0 candidate."""
+"""Fail-closed environment configuration for ALR-TW 1.0.1."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ class Settings(BaseModel):
     remote_pack_snapshot: str | None = None
     data_pack_root: Path | None = None
     data_pack_key_file: Path | None = Field(default=None, exclude=True, repr=False)
-    tlr_base_url: str = "https://tlr.dr-lawbot.com"
+    tlr_base_url: str = "https://tlr.dr-legal.com.tw"
     tlr_api_key: SecretStr | None = Field(default=None, exclude=True, repr=False)
 
     @model_validator(mode="before")
@@ -119,7 +119,7 @@ class Settings(BaseModel):
                 if env.get("ALR_TW_DATA_PACK_ROOT") else None,
             "data_pack_key_file": Path(env["ALR_TW_DATA_PACK_KEY_FILE"]).expanduser()
                 if env.get("ALR_TW_DATA_PACK_KEY_FILE") else None,
-            "tlr_base_url": env.get("ALR_TW_TLR_BASE_URL", "https://tlr.dr-lawbot.com"),
+            "tlr_base_url": env.get("ALR_TW_TLR_BASE_URL", "https://tlr.dr-legal.com.tw"),
             "tlr_api_key": SecretStr(configured_key) if configured_key else None,
         }
         configured_profile = env.get(ALR_TW_MCP_TOOL_PROFILE)

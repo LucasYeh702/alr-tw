@@ -165,6 +165,23 @@ class CandidatePrivacyDecision(Protocol):
 
 
 @runtime_checkable
+class ContextualLawSearchProvider(Protocol):
+    """Optional law discovery port; ranking context does not change match terms.
+
+    Providers with only ``search(query, limit=...)`` remain supported. Discovery
+    returns candidate locators, which still require exact lookup.
+    """
+
+    async def search_with_context(
+        self,
+        query: str,
+        *,
+        ranking_query: str,
+        limit: int = 10,
+    ) -> ProviderResult: ...
+
+
+@runtime_checkable
 class CandidateRecallProvider(Protocol):
     """Candidate-only fuzzy retrieval; returned text never becomes evidence."""
 

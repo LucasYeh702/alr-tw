@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta, timezone
 from functools import wraps
 import re
+from alr_tw.research.relevance import judgment_relevance
 from threading import RLock
 from time import monotonic, perf_counter
 from typing import Any, Callable, Literal, ParamSpec, Protocol, TypeVar
@@ -58,6 +59,8 @@ from alr_tw.contracts.provider_snapshot import ProviderSnapshotReceipt
 from alr_tw.storage.sqlite_store import SqliteStore
 from alr_tw.providers.synthetic import SyntheticLegalContextProvider
 from alr_tw.providers.official.judgments import OfficialJudgmentProvider
+from alr_tw.providers.official.laws import OfficialLawProvider
+from alr_tw.providers.official.law_aliases import LAW_ALIASES
 from alr_tw.research.counter_authority import CounterAuthorityProgress
 from alr_tw.research.drafting_rules import drafting_guidance
 from alr_tw.research.workflow_guidance import (
@@ -105,6 +108,72 @@ _JUDGMENT_LOOKUP_MARKERS = (
     "字號",
     "JID",
 )
+
+
+def _brief_direct_reference(
+    query: str, source: SourceRecord, sources: dict[str, SourceRecord],
+) -> bool:
+    """Match a complete user locator without changing evidence qualification."""
+    def compact(value: str) -> str:
+        return re.sub(r"\s+", "", unicodedata.normalize("NFKC", value))
+
+    query = compact(query)
+    identifier = compact(source.official_identifier or "")
+    if identifier and re.search(
+        rf"(?<![A-Za-z0-9_:,\-]){re.escape(identifier)}(?![A-Za-z0-9_:,\-])",
+        query, re.I,
+    ):
+        return True
+
+    citation = compact(source.citation)
+    if source.material_type is MaterialType.LAW:
+        expected = re.fullmatch(
+            r"(?P<name>.+?)第(?P<article>[0-9]+(?:(?:之|-)[0-9]+)*條(?:之[0-9]+)*)",
+            citation,
+        )
+        if expected is None:
+            return False
+        canonical = LAW_ALIASES.get(expected["name"], expected["name"])
+        names = {canonical, *(alias for alias, name in LAW_ALIASES.items() if name == canonical)}
+        article = OfficialLawProvider.normalize_article_no(expected["article"])
+        for name in names:
+            for match in re.finditer(
+                rf"{re.escape(name)}第?(?P<article>[0-9]+(?:(?:之|-)[0-9]+)*條(?:之[0-9]+)*)(?![之0-9-])",
+                query,
+            ):
+                if OfficialLawProvider.normalize_article_no(match["article"]) == article:
+                    return True
+        return False
+
+    if source.material_type is MaterialType.JUDGMENT:
+        # Exact server-owned display citations need no name parser. This also
+        # preserves explicit citations containing a summary-division name.
+        complete_display = re.fullmatch(
+            r"[\u3400-\u9fff]{2,40}法院(?:[\u3400-\u9fff]{1,12}(?:分院|簡易庭))?"
+            r"[0-9]{1,3}年(?:度)?[\u3400-\u9fff]{1,20}字第[0-9]{1,12}號"
+            r"(?:民事|刑事|行政|懲戒)?(?:判決|裁定)?", citation,
+        )
+        if complete_display and re.search(
+            rf"{re.escape(citation)}(?![之0-9]|民事|刑事|行政|懲戒|判決|裁定)", query,
+        ):
+            return True
+        # Start at the known court so preceding prose is not parsed as a court
+        # name. Consume the full optional system/kind before comparing it.
+        court = re.match(r"(.+?法院(?:[\u3400-\u9fff]{1,10}分院)?)(?=[0-9])", citation)
+        if court is None:
+            return False
+        court_pattern = re.escape(court[1].replace("臺", "台")).replace("台", "[台臺]")
+        pattern = (
+            rf"{court_pattern}[0-9]{{1,3}}年(?:度)?[\u3400-\u9fff]{{1,20}}字第[0-9]{{1,12}}號"
+            r"(?:民事|刑事|行政|懲戒)?(?:判決|裁定)?"
+            r"(?![0-9]|民事|刑事|行政|懲戒|判決|裁定)"
+        )
+        return any(judgment_name_equivalent(match[0], source, sources)
+                   for match in re.finditer(pattern, query))
+
+    return bool(citation and re.search(
+        rf"{re.escape(citation)}(?![之0-9-])", query,
+    ))
 
 
 _BINDING_CLAIM_TYPES = {
@@ -1036,17 +1105,42 @@ class ResearchService:
     ) -> dict[str, Any]:
         """Build a source-and-progress brief that can never authorize an answer."""
 
-        verified = sorted(
-            (
-                source
-                for source in self.store.list_sources(run.run_id)
-                if source.expires_at > now
-                and source.trust_status
-                in {TrustStatus.OFFICIAL_VERIFIED, TrustStatus.EVIDENCE_ELIGIBLE}
-            ),
-            key=lambda source: (source.material_type.value, source.citation, source.source_id),
-        )
-        visible = verified[:64]
+        sources = [
+            source for source in self.store.list_sources(run.run_id)
+            if source.expires_at > now and source.trust_status in {
+                TrustStatus.OFFICIAL_VERIFIED, TrustStatus.EVIDENCE_ELIGIBLE,
+            }
+        ]
+        source_map = {source.source_id: source for source in sources}
+        selected: list[ResearchBriefSource] = []
+        pending: list[ResearchBriefSource] = []
+        for source in sources:
+            hint = judgment_relevance(
+                run.query, title=source.title or "",
+                case_reason=source.metadata.get("case_reason", ""),
+                excerpt=source.normalized_text or "",
+            )
+            # Exact user locators remain visible even without topic vocabulary.
+            direct = _brief_direct_reference(run.query, source, source_map)
+            basis: Literal["direct_reference", "subject_match", "text_only", "unconfirmed"] = (
+                "direct_reference" if direct else hint["basis"]
+            )
+            item = ResearchBriefSource(
+                source_id=source.source_id, material_type=source.material_type.value,
+                source_tier=source.source_tier.value,
+                trust_status=("official_verified"
+                    if source.trust_status is TrustStatus.OFFICIAL_VERIFIED else "evidence_eligible"),
+                citation=source.citation, official_identifier=source.official_identifier,
+                official_url=source.official_url, verified_at=source.verified_at,
+                relevance_status=hint["status"], relevance_score=hint["score"],
+                selection_basis=basis,
+            )
+            (selected if direct or hint["priority"] == 2 else pending).append(item)
+        for group in (selected, pending):
+            group.sort(key=lambda item: (
+                item.selection_basis != "direct_reference", item.material_type,
+                -item.relevance_score, item.citation, item.source_id,
+            ))
         if run.state is ResearchState.BLOCKED or (
             contract.workflow_complete and contract.answer_mode is AnswerMode.REFUSAL_ONLY
         ):
@@ -1066,28 +1160,20 @@ class ResearchService:
             )
         reasons = [item.code for item in contract.blockers]
         reasons.append("RESEARCH_BRIEF_IS_NOT_A_VALIDATED_ANSWER")
+        if pending:
+            reasons.append("SOURCE_RELEVANCE_REVIEW_REQUIRED")
+            actions.append("待核對候選只確認來源；先核對爭點與適用對象，再決定是否用於草稿。")
         brief = ResearchBrief(
             run_id=run.run_id,
             status=status,
             answer_mode=contract.answer_mode,
-            verified_sources=[
-                ResearchBriefSource(
-                    source_id=source.source_id,
-                    material_type=source.material_type.value,
-                    trust_status=(
-                        "official_verified"
-                        if source.trust_status is TrustStatus.OFFICIAL_VERIFIED
-                        else "evidence_eligible"
-                    ),
-                    citation=source.citation,
-                    official_identifier=source.official_identifier,
-                    official_url=source.official_url,
-                    verified_at=source.verified_at,
-                )
-                for source in visible
-            ],
-            verified_source_count=len(verified),
-            omitted_verified_source_count=len(verified) - len(visible),
+            verified_sources=selected[:64],
+            verified_source_count=len(selected),
+            omitted_verified_source_count=max(0, len(selected) - 64),
+            pending_relevance_sources=pending[:64],
+            pending_relevance_source_count=len(pending),
+            omitted_pending_relevance_source_count=max(0, len(pending) - 64),
+            source_verification_passed_count=len(sources),
             obligations=[
                 ResearchBriefObligation(
                     kind=item.kind,

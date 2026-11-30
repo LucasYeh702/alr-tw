@@ -91,7 +91,7 @@ def test_complete_service_preserves_real_history_only(tmp_path, historical):
 
 
 @pytest.mark.parametrize('surface,term', [('房東', '出租人'), ('押金', '押租金')])
-def test_real_law_search_finds_formal_term_without_promoting_evidence(tmp_path, surface, term):
+def test_real_law_search_finds_formal_term_then_exactly_verifies(tmp_path, surface, term):
     service = _service(tmp_path)
     class CatalogTransport:
         async def get(self, url, **kwargs):
@@ -110,8 +110,11 @@ def test_real_law_search_finds_formal_term_without_promoting_evidence(tmp_path, 
     run = service.create_run(surface, mode=DataMode.OFFICIAL_ONLY, depth=ResearchDepth.QUICK)
     service.continue_run(run.run_id, 'understand')
     result = service.continue_run(run.run_id, 'law')
-    assert [c['status'] for c in result['outcome']['provider_calls']] == ['not_found', 'found']
-    assert not service.store.list_evidence(run.run_id)
+    expected = (['not_found', 'found', 'not_found', 'found'] if surface == '押金'
+                else ['not_found', 'found', 'found'])
+    assert [c['status'] for c in result['outcome']['provider_calls']] == expected
+    assert len(service.store.list_evidence(run.run_id)) == 1
+    assert result['outcome']['metadata']['discovered_locator_count'] == 1
     assert service.get_run(run.run_id).query == surface
     suggestion = prepare_query(surface)['law_search_queries'][1]
     assert suggestion['surface'] == surface and suggestion['query'] == term

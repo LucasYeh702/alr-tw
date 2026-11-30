@@ -1,8 +1,9 @@
-# ALR-TW v1.0.0
+# v1.0.1
 
-套件與 MCP 版本 `1.0.0`。功能、安裝與限制見 [正式版說明](V1_RELEASE.md)，
-支援介面見 [1.x 契約](V1_CONTRACT.md)，升級見 [指南](V1_UPGRADE.md)。
+套件與 MCP 版本 `1.0.1`。
+託管 TLR 使用 `https://tlr.dr-legal.com.tw` REST 主機根網址；在 `hybrid_verified`
+模式可透過 `ALR_TW_TLR_API_KEY` 設定 Bearer key。未設定 key 時不送出 Authorization
+header；TLR 401 時普通裁判召回回退官方搜尋並標示語意召回降級，歷審查詢則無法取得 TLR 結果。
+`synthetic` 與 `official_only` 不呼叫 TLR。既有來源查證與 evidence 授權邊界不變。
 
-新增研究完成、草稿預檢與引用位置準備、持久預算及可選認證資料包；
-加強主張完整覆蓋、文書引用核對、來源身分、重播、期限與清除。
-研究就緒不等於答案核准；工程測試不代表一般法律正確性。
+[1.0.1 功能與限制](V101_RELEASE.md)／[TLR 設定](TLR_PROVIDER.md)／[1.x 契約](V1_CONTRACT.md)／[升級指南](V1_UPGRADE.md)。

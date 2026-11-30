@@ -1,9 +1,26 @@
 # TLR Provider
 
-> 適用版本：v1.0.0（套件 `1.0.0`）；功能與限制見 [1.0 說明](V1_RELEASE.md)。
+> 適用版本：v1.0.1（套件 `1.0.1`）；功能與限制見 [1.0.1 功能與限制](V101_RELEASE.md)。
 
 
-ALR-TW v1.0.0 提供可選的 TLR provider（資料提供者），透過 [TLR（Taiwan Legal RAG）公開專案](https://github.com/aa0101181514/tw-legal-rag)的 HTTP API 召回普通裁判與行政函釋候選，並支援裁判長全文的有界分頁讀取。部署者可依需求選擇召回資料層；正式來源與 evidence 仍由 ALR-TW 驗證。
+ALR-TW v1.0.1 提供可選的 TLR provider（資料提供者），透過 [TLR（Taiwan Legal RAG）公開專案](https://github.com/aa0101181514/tw-legal-rag)的 HTTP API 召回普通裁判與行政函釋候選，並支援裁判長全文的有界分頁讀取。部署者可依需求選擇召回資料層；正式來源與 evidence 仍由 ALR-TW 驗證。
+
+## REST 端點與認證
+
+預設 REST base URL 為 `https://tlr.dr-legal.com.tw`，這是服務主機根網址，不是 MCP
+端點；不要在 API base URL 後加 `/mcp`。ALR-TW 會自行附加 `/v1/search`、
+`/v1/fulltext` 等 REST 路徑。部署時可用 `ALR_TW_TLR_BASE_URL` 指定另一個 HTTPS
+REST 主機。
+
+官方託管的 TLR REST API 在 `hybrid_verified` 模式需要 API key。請先到[官方金鑰頁](https://dr-legal.com.tw/mcp/keys)
+取得連線金鑰，再設定 `ALR_TW_TLR_API_KEY`；該頁是金鑰管理入口，API base URL
+仍使用上方 REST 主機根網址。此 provider 不會開啟瀏覽器或進行互動式登入；有設定
+key 時會以 `Authorization: Bearer <key>` 傳送，未設定時不會送出 Authorization
+header。`synthetic` 與 `official_only` 不會呼叫 TLR，因此不需要 TLR key。
+
+匿名請求若收到 HTTP 401，普通裁判召回會將 TLR 視為不可用並回退至官方裁判搜尋，
+同時標示語意召回降級。歷審記錄只由 TLR 提供，沒有可替代的官方搜尋流程；401
+時歷審查詢無法取得結果。不要把真實 key 寫入 repo 或 `.env.example`。
 
 TLR HTTPS 與官方 provider 相同，使用作業系統 trust store（`truststore`），不走
 skip-verify，也不改用獨立 CA bundle。裁判搜尋與行政函釋搜尋若回傳超過 requested

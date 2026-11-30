@@ -237,7 +237,7 @@ class TlrSemanticRecallProvider:
 
     def __init__(
         self,
-        base_url: str = "https://tlr.dr-lawbot.com",
+        base_url: str = "https://tlr.dr-legal.com.tw",
         credential: SecretStr | str | None = None,
         transport: TlrTransport | None = None,
         *,

@@ -37,7 +37,7 @@ def test_supported_protocol_initialization_discovery_and_call(protocol):
     response = session.handle_message({"jsonrpc": "2.0", "id": 2, "method": "initialize",
                                        "params": {"protocolVersion": protocol}})
     assert response["result"]["protocolVersion"] == protocol
-    assert response["result"]["serverInfo"]["version"] == "1.0.0"
+    assert response["result"]["serverInfo"]["version"] == "1.0.1"
     session.handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"})
     listed = session.handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert set(INPUTS) <= {tool["name"] for tool in listed["result"]["tools"]}

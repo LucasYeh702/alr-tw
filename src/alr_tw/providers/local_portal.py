@@ -436,6 +436,9 @@ class LocalPortalJudgmentProvider:
         result_metadata: dict[str, Any] = {
             "local_portal": True,
             "candidate_only": True,
+            "candidate_projection_complete": (
+                len(raw_results) <= _MAX_RESULTS and len(candidates) == len(raw_results)
+            ),
             "retrieval": payload.get("mode", "local_read_only"),
             "coverage": coverage,
         }
@@ -486,12 +489,66 @@ class LocalPortalJudgmentProvider:
         if jid is None:
             jid = OfficialJudgmentProvider.normalize_partial_jid(identifier)
         if jid is None:
+            resolved = self._resolve_formal_jid(identifier)
+            if isinstance(resolved, ProviderResult):
+                return resolved
+            jid = resolved
+        if jid is None:
             return ProviderResult(
                 status=ProviderResultStatus.NOT_FOUND,
                 provider_id=self.provider_id,
                 metadata={"local_portal": True, "candidate_only": True},
             )
-        return self._call("judgment_lookup", {"jid": jid, "limit": 1})
+        result = self._call("judgment_lookup", {"jid": jid, "limit": 1})
+        if result.status is not ProviderResultStatus.FOUND:
+            return result
+        citation = OfficialJudgmentProvider.normalize_formal_citation(identifier)
+        if citation is not None and (
+            len(result.candidates) != 1
+            or result.candidates[0].official_identifier != jid
+            or (citation.kind and re.findall(r"判決|裁定", result.candidates[0].title or "")
+                != [citation.kind])
+        ):
+            return ProviderResult(status=ProviderResultStatus.NOT_FOUND,
+                                  provider_id=self.provider_id)
+        return result
+
+    def _resolve_formal_jid(self, identifier: str) -> str | ProviderResult | None:
+        """Resolve one court/docket identity; search alone never admits evidence."""
+        citation = OfficialJudgmentProvider.normalize_formal_citation(identifier)
+        if citation is None or citation.court_code is None:
+            return None
+        result = self._call("judgment_keyword_search", {
+            "keyword": "", "court": citation.court_name,
+            "year_from": int(citation.year), "year_to": int(citation.year),
+            "case_word": citation.case, "case_number": citation.number,
+            "top_k": _MAX_RESULTS,
+        })
+        if result.status is ProviderResultStatus.ERROR:
+            return result
+        coverage = result.metadata.get("coverage", {})
+        if (result.status is not ProviderResultStatus.FOUND
+                or len(result.candidates) >= _MAX_RESULTS
+                or coverage.get("binding_status") != "catalog_bound"
+                or coverage.get("partial") is not False
+                or result.metadata.get("candidate_projection_complete") is not True):
+            return None
+        matches = []
+        for candidate in result.candidates:
+            jid = OfficialJudgmentProvider.normalize_jid(candidate.official_identifier or "")
+            if jid is None:
+                return None
+            court, year, case, number, _, _ = jid.split(",")
+            kinds = re.findall(r"判決|裁定", candidate.title or "")
+            if (court.startswith(citation.court_code)
+                    and (citation.system is None or court.endswith(citation.system))
+                    and year == citation.year and number == citation.number
+                    and case.replace("臺", "台") == citation.case.replace("臺", "台")
+                    and (citation.kind is None or kinds == [citation.kind])):
+                matches.append(jid)
+        # Repeated or conflicting projections also remain ambiguous. The next
+        # lookup must independently pass the existing catalog/text-hash gates.
+        return matches[0] if len(matches) == 1 else None
 
     @staticmethod
     def _section_type(candidate: ProviderCandidate) -> EvidenceSectionType:
@@ -633,6 +690,12 @@ class LocalPortalJudgmentProvider:
             identifier,
             now=timestamp,
         )
+        if local.status is ProviderResultStatus.ERROR:
+            official_result = official_result.model_copy(update={"metadata": {
+                **official_result.metadata,
+                "local_portal_lookup_status": local.status.value,
+                "local_portal_error_code": local.error_code.value if local.error_code else None,
+            }})
         if official_result.status is ProviderResultStatus.FOUND and source is not None and evidence:
             # The composite provider owns the provider boundary seen by the
             # research executor.  Rebind only results that are internally

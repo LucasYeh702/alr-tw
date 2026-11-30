@@ -1,6 +1,6 @@
 # ALR-TW Agent Client Guide
 
-> 適用版本：v1.0.0（套件 `1.0.0`）；功能與限制見 [1.0 說明](V1_RELEASE.md)。
+> 適用版本：v1.0.1（套件 `1.0.1`）；功能與限制見 [1.0.1 功能與限制](V101_RELEASE.md)。
 
 
 ALR-TW records and gates externally driven tool runs. This repository ships no
@@ -8,9 +8,9 @@ LLM and no agent implementation. The external MCP client supplies the agent
 role; the harness records tool calls, validates citations, computes the trust
 gate, and returns a canonical trace.
 
-## v1.0.0 agent tool profiles and selection
+## v1.0.1 agent tool profiles and selection
 
-v1.0.0 provides a profile-gated MCP catalog and an optional Legislative Yuan
+v1.0.1 provides a profile-gated MCP catalog and an optional Legislative Yuan
 locator connector while preserving the server-owned trust boundary.
 
 The MCP catalog classifies tools as `server_owned`, `legacy_compatibility`, or
@@ -73,7 +73,7 @@ answer use. Synthetic mode never calls the connector. In `official_only` or
 `lookup_legislative_history`; merely starting the stdio server or listing tools
 does not fetch Legislative Yuan data.
 
-## v1.0.0 agent-neutral research flow
+## v1.0.1 agent-neutral research flow
 
 New clients should first call `get_legal_research_capabilities`.
 
@@ -141,7 +141,7 @@ source verification:
 `citation_text` 必須是 `source.citation`（正式引用名稱），不是證據原文。
 若研究已有註冊計畫，還須提供相應 `issue_ids`（爭點識別）。
 本版支援經來源佐證的裁判同文書等價名稱，以及完整主張後的單一純引導引用句；
-具體限制見 [功能與限制](V1_RELEASE.md)，不接受任意名稱或引用句中的額外結論。
+具體限制見 [1.0 功能與限制](V1_RELEASE.md)，不接受任意名稱或引用句中的額外結論。
 預檢不是放行；修稿後將完整參數加上新的 `operation_id`，呼叫
 `validate_legal_answer`（嚴格答案驗證），依實際結果決定能否展示。
 
@@ -165,9 +165,15 @@ verified subset with gaps is `qualified` / `conditional`; no verified source is
 
 When the run is incomplete or blocked, read `research_brief` from
 `get_legal_research_state`. It is the supported non-answer exit: it contains
-verified source locators, obligation progress, blockers, and safe next actions,
+source-verified locators, obligation progress, blockers, and safe next actions,
 but never a draft conclusion and always sets `answer_authorized=false` and
-`safe_to_present=false`. Do not bypass the service by reading its SQLite store.
+`safe_to_present=false`. In `alr-tw.research-brief/v2`, `verified_sources` contains
+directly requested sources or sources with subject clues; `pending_relevance_sources`
+contains sources whose relationship still needs review. Each list is capped at 64
+and has separate total and omitted counts. Use `source_verification_passed_count`
+for the combined total; `verified_source_count` now counts only the first group.
+Both groups keep `relevance_confirmed=false` and `claim_support_authorized=false`.
+Do not bypass the service by reading its SQLite store.
 
 The evidence bundle is passage-oriented. It returns at most five judgment
 sources while reserving bounded capacity for law and constitutional sources.
@@ -201,7 +207,7 @@ Counter-authority results are bounded lexical candidate discovery followed by
 official verification; they do not establish semantic opposition, global
 absence, or practice-wide consensus.
 
-The v1.0.0 public contracts also expose structural applicability resolution,
+The v1.0.1 public contracts also expose structural applicability resolution,
 authority/judgment lineage, and public-law provider adapters. Use the
 provider-neutral interfaces for explicit source relationships, court/procedure
 metadata, administrative rules or legislative materials. These records remain
@@ -272,7 +278,7 @@ quality beyond the deterministic checks represented in the trace.
 不因此附加裁判分支。詞義或研究意圖不明時，客戶端應先澄清或分列研究計畫，
 不可擅自改寫成單一解釋。建立與讀取研究會回傳 query_preparation，包含原問題、
 分級搜尋候選及 time_hints；建議不是證據、不授權答案，日期確認後另以 as_of_date
-明示建立研究。精確引用不展開；關係與日期有歧義時先澄清。詳見 V1_CONTRACT。
+明示建立研究。精確引用不展開；關係與日期有歧義時先澄清。詳見 [1.0 功能與限制](V1_RELEASE.md)。
 
 law_search_queries 為官方法規搜尋用的獨立詞候選，與完整 original_query
 分開；surface／relation 表示候選來源，不得把搜尋詞代換為案件事實。

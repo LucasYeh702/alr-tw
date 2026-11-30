@@ -144,6 +144,15 @@ class ResearchBriefSource(BaseModel):
     official_identifier: str | None = Field(default=None, max_length=500)
     official_url: str | None = Field(default=None, max_length=2000)
     verified_at: datetime | None = None
+    source_verification_passed: Literal[True] = True
+    source_tier: str = "unknown"
+    relevance_status: Literal["lexical_match", "unconfirmed"] = "unconfirmed"
+    relevance_score: int = Field(default=0, ge=0)
+    selection_basis: Literal[
+        "direct_reference", "subject_match", "text_only", "unconfirmed"
+    ] = "unconfirmed"
+    relevance_confirmed: Literal[False] = False
+    claim_support_authorized: Literal[False] = False
 
 
 class ResearchBriefBlocker(BaseModel):
@@ -161,7 +170,7 @@ class ResearchBrief(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal["alr-tw.research-brief/v1"] = "alr-tw.research-brief/v1"
+    schema_version: Literal["alr-tw.research-brief/v2"] = "alr-tw.research-brief/v2"
     run_id: str = Field(min_length=1, max_length=128)
     status: Literal["in_progress", "ready_for_draft", "blocked"]
     answer_mode: AnswerMode
@@ -170,6 +179,10 @@ class ResearchBrief(BaseModel):
     verified_sources: list[ResearchBriefSource] = Field(default_factory=list, max_length=64)
     verified_source_count: int = Field(ge=0)
     omitted_verified_source_count: int = Field(ge=0)
+    pending_relevance_sources: list[ResearchBriefSource] = Field(default_factory=list, max_length=64)
+    pending_relevance_source_count: int = Field(default=0, ge=0)
+    omitted_pending_relevance_source_count: int = Field(default=0, ge=0)
+    source_verification_passed_count: int = Field(default=0, ge=0)
     obligations: list[ResearchBriefObligation] = Field(default_factory=list, max_length=32)
     blockers: list[ResearchBriefBlocker] = Field(default_factory=list, max_length=64)
     reason_codes: list[str] = Field(default_factory=list, max_length=128)

@@ -27,6 +27,16 @@ def test_tlr_configuration_does_not_silently_enable_external_transfer():
     assert settings.external_query_enabled is False
 
 
+def test_tlr_base_url_defaults_to_rest_root_and_can_be_overridden():
+    default = Settings.from_env({})
+    configured = Settings.from_env(
+        {"ALR_TW_TLR_BASE_URL": "https://tlr.example.test/custom/"}
+    )
+
+    assert default.tlr_base_url == "https://tlr.dr-legal.com.tw"
+    assert configured.tlr_base_url == "https://tlr.example.test/custom"
+
+
 def test_live_mode_must_be_explicit_when_live_features_are_required():
     settings = Settings.from_env({})
 

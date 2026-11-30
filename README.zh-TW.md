@@ -2,12 +2,12 @@
 
 連接 AI 代理與台灣官方法律來源，提供研究流程、來源查證、證據綁定與答案驗證。
 
-目前版本為 **v1.0.0**（套件 `1.0.0`）；功能、安裝與限制請見 [1.0 說明](docs/V1_RELEASE.md)。本文件描述 1.0 現行功能。
+目前版本為 **v1.0.1**（套件 `1.0.1`）。安裝、功能與限制見 [1.0.1 版本說明](docs/V101_RELEASE.md)。
 
 
 繁體中文 | [English](README.en.md)
 
-ALR-TW v1.0.0 是供不同 AI 代理使用的台灣法律研究與查證框架，透過 MCP（模型上下文協定）提供工具介面。外部 agent／LLM 可透過 MCP 建立研究 run、提出爭點與法源 locator；來源取得、研究義務、證據升格、答案驗證與清除則由 server 掌控。架構採台灣大陸法系角度：現行法規與法律時點優先，普通裁判依審級及段落角色處理，憲法法庭多數理由、協同意見與不同意見分離。
+ALR-TW v1.0.1 是供不同 AI 代理使用的台灣法律研究與查證框架，透過 MCP（模型上下文協定）提供工具介面。外部 agent／LLM 可透過 MCP 建立研究 run、提出爭點與法源 locator；來源取得、研究義務、證據升格、答案驗證與清除則由 server 掌控。架構採台灣大陸法系角度：現行法規與法律時點優先，普通裁判依審級及段落角色處理，憲法法庭多數理由、協同意見與不同意見分離。
 
 本專案已整合並在 `hybrid_verified` 模式使用 [TLR（Taiwan Legal RAG）](https://github.com/aa0101181514/tw-legal-rag)尋找普通裁判候選，再由 ALR-TW 回查司法院官方全文；TLR provider 也可召回 typed 行政函釋候選，以及有界分頁讀取裁判長全文。所有 TLR 結果本身都不是正式引用證據。
 
@@ -19,15 +19,14 @@ ALR-TW v1.0.0 是供不同 AI 代理使用的台灣法律研究與查證框架�
 
 本 repo 不包含 LLM，也不包含 agent 實作。規劃、工具選擇與自然語言推理由外部呼叫端提供；ALR-TW 只負責可稽核工具與確定性閘門。Repo 內的示範 ranking 參數僅供測試，不是 production ranking 設定。
 
-> v1.0.0 套件版本為 `1.0.0`。答案必須由具資格的人員依官方原文、時點與個案事實複核。
+> 答案必須由具資格的人員依官方原文、時點與個案事實複核。
 
+本輪以公開 1.0.0 為基線進行相容維護；修正及驗收範圍見 [1.0.1 功能與限制](docs/V101_RELEASE.md)，不新增一般法律品質主張。
 
-1.0 的支援面見 [穩定契約](docs/V1_CONTRACT.md)，升級與回退見 [指南](docs/V1_UPGRADE.md)。
-
-## 1.0 可用入口
+## 1.0.1 可用入口
 
 - 官方歷史法條、函釋全文、原文引句映射與固定資料稽核命令。
-- HTTPS／HMAC 遠端精確資料包；逐項整合證據見 [整合紀錄](docs/V1_RELEASE.md)。
+- HTTPS／HMAC 遠端精確資料包。
 
 - `build-pack`／`inspect-pack`：建置本機資料包及查核品質摘要；附合成示例。
 - 草稿新增逐項修正建議；新版受管操作可在程序中斷後用新編號接續。
@@ -37,7 +36,7 @@ ALR-TW v1.0.0 是供不同 AI 代理使用的台灣法律研究與查證框架�
 - `import-pack`：認證並匯入本機裁判資料包，使用外部信任金鑰明示啟用。
 - `advise-draft`：明示啟用語意模型接線取得修稿建議，顧問不能升格證據或核准答案。
 
-操作與限制見 [1.0 說明](docs/V1_RELEASE.md)。以功能可用性為優先，模型比較列末順位。
+操作與限制見 [1.0.1 功能與限制](docs/V101_RELEASE.md)。以功能可用性為優先，模型比較列末順位。
 
 ## Agentic RAG 能力
 
@@ -54,7 +53,7 @@ User query
   -> validated | qualified | blocked
 ```
 
-v1.0.0 提供 query understanding、outbound/output privacy 分離、法規／裁判／
+v1.0.1 提供 query understanding、outbound/output privacy 分離、法規／裁判／
 憲法來源規劃、TLR 候選官方升格、partial source 保留、裁判角色分類、
 explicit claim bindings、deterministic grounding v2、短期 resumable run、
 agent-neutral interoperability 與 deterministic finalization。單一法律分析
@@ -80,7 +79,7 @@ evidence 仍分離。
 不能支撐法律答案；counter-authority 目前是 bounded lexical candidate discovery
 （最多 4 queries）加官方逐筆驗證（最多 5 件新全文），尚無 semantic opposition classifier。
 
-目前的 v1.0.0 contracts 另提供 optional semantic verifier sidecar、
+目前的 v1.0.1 contracts 另提供 optional semantic verifier sidecar、
 provider conformance、receipt-aware adapter 與 deployer boundary validator：sidecar
 只能 shadow／advisory 回報，provider source／evidence 必須通過獨立 server binding
 與 snapshot consistency，部署者自備 corpus、模型、credentials 與 deployment
@@ -89,7 +88,7 @@ semantic entailment 或法律答案授權。
 
 ### Snapshot receipt 與內建 runtime 限制
 
-v1.0.0 內建 `ResearchService` 會針對同一 run 中通過官方／可信快取閘門、可支援
+v1.0.1 內建 `ResearchService` 會針對同一 run 中通過官方／可信快取閘門、可支援
 主張且仍在效期內的 source／evidence 集合，簽發並持久化 provider-neutral
 snapshot receipt。Finalization 每次都會從 server-owned store 讀取並重算材料
 digest；caller 自帶 receipt、跨 run 混用、過期或集合不符均不能自我認證。
@@ -117,7 +116,7 @@ source／evidence binding 後才能升格。
 亦可透過 `ALR_TW_LOCAL_PORTAL_ROOT` 接入既有相容的唯讀本機裁判資料層；
 候選與快取驗證條件見 [Official Providers](docs/OFFICIAL_PROVIDERS.md)。
 
-## v1.0.0 的安全模型
+## v1.0.1 的安全模型
 
 ```text
 外部 agent 提問／起草
@@ -142,7 +141,7 @@ source／evidence binding 後才能升格。
 | `official_only` | 預設連官方來源；明示啟用的遠端包依部署設定連線 |
 | `hybrid_verified` | privacy gate 通過後送 TLR 找候選，再回官方驗證 |
 
-啟用 `hybrid_verified` 時，查詢文字可能傳送至 TLR。不得輸入個人秘密、未公開個案事實、私有契約、訴訟策略、證據弱點或談判底線。詳見 [TLR Provider](docs/TLR_PROVIDER.md)。
+啟用 `hybrid_verified` 時，查詢文字可能傳送至 TLR；託管 REST API 需要的 key 可由 `ALR_TW_TLR_API_KEY` 設定。不得輸入個人秘密、未公開個案事實、私有契約、訴訟策略、證據弱點或談判底線。詳見 [TLR Provider](docs/TLR_PROVIDER.md)。
 
 ### 快速模式
 
@@ -192,7 +191,7 @@ alr-tw doctor --live
 操作與拒答補救見 [快速查案與草稿驗證](docs/RESEARCH_WORKFLOWS.md)。
 36 題待審題組與成對評核流程見 [研究任務評測](docs/RESEARCH_TASK_EVALUATION.md)。
 
-## v1.0.0 MCP tools
+## v1.0.1 MCP tools
 
 | Tool | 用途 |
 |---|---|
@@ -251,7 +250,7 @@ provider 時應綁 eligible evidence ID，caller 自提 fact status 會被阻擋
 
 精確查到來源不等於答案已驗證。Final answer 仍必須通過 `validate_legal_answer`。
 
-v1.0.0 的核心法律主張必須以 `claim_bindings` 綁定同一 run 的 evidence ID。只傳 `answer_text` 的舊 caller 會標示 `binding_mode=legacy_unbound`，未綁定核心主張不得進入 `validated`。驗證方法為 `deterministic_grounding_v2`，包含中文 2–4 gram、否定、例外、法條／數字 anchor 與角色規則；這不是 semantic entailment（語義蘊含）。
+v1.0.1 的核心法律主張必須以 `claim_bindings` 綁定同一 run 的 evidence ID。只傳 `answer_text` 的舊 caller 會標示 `binding_mode=legacy_unbound`，未綁定核心主張不得進入 `validated`。驗證方法為 `deterministic_grounding_v2`，包含中文 2–4 gram、否定、例外、法條／數字 anchor 與角色規則；這不是 semantic entailment（語義蘊含）。
 
 ## Claim Grounding 與 Trust Gate
 
@@ -348,7 +347,7 @@ Choose data mode
 - TLR：[TLR](https://github.com/aa0101181514/tw-legal-rag)提高普通裁判及行政函釋 candidate recall，並提供裁判命中片段與有界全文分頁。普通裁判仍須回司法院官方來源，函釋仍須由 ALR-TW 所治理的官方 public-law adapter 驗證；外部 excerpt、全文與效力標記都不建立 evidence。
 - 憲法材料：保留主文、理由、協同意見與不同意見的角色差異，個別意見不能冒充多數理由。
 
-v1.0.0 同時提供 provider-neutral applicability、authority／lineage、公法材料
+v1.0.1 同時提供 provider-neutral applicability、authority／lineage、公法材料
 與 provider SDK contracts。這些介面只處理 server-owned metadata、來源角色、
 時點、程序及 bounded 關係，不從來源文字推導法律效果，也不執行 semantic
 opposition／entailment；部署者仍須自行提供資料 provider，並由 ALR-TW 驗證
@@ -376,9 +375,9 @@ source／evidence binding。
 
 本專案僅供軟體架構、研究與測試，不構成法律意見、律師服務或任何個案結論，也不保證法律資料完整、正確、即時或適用。
 
-### v1.0.0 功能驗收
+### v1.0.1 功能驗收
 
-1.0 功能與限制見 [正式版說明](docs/V1_RELEASE.md)；[功能與驗證範圍](docs/V1_RELEASE.md)保留原始驗收範圍。
+修正範圍見 [1.0.1 版本說明](docs/V101_RELEASE.md)。
 受管儲存目前要求 POSIX 安全開檔能力；不支援的平台會明確拒絕。人工研究成效評核尚待安排。
 
 ## macOS 同步目錄與研究儲存

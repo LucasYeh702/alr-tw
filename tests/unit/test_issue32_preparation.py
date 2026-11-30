@@ -148,11 +148,13 @@ def test_provider_executes_original_then_bounded_official_fallback(tmp_path, mon
         status = Status.ERROR if terminal == 'error' else (
             Status.FOUND if terminal == 'found' and len(calls) == 2 else Status.NOT_FOUND)
         return ProviderResult(status=status, provider_id=provider.provider_id)
-    monkeypatch.setattr(provider, 'search', search)
+    monkeypatch.setattr(provider, 'search_with_context' if kind == 'law' else 'search', search)
     query = '房東押金' if kind == 'law' else '法院如何處理房東押金'
     run = service.create_run(query, mode=DataMode.OFFICIAL_ONLY, depth=ResearchDepth.QUICK)
     service.continue_run(run.run_id, 'understand')
     service.continue_run(run.run_id, 'research')
+    if kind == 'law' and terminal == 'found':
+        expected = 4  # Independent law facets continue after a keyword hit.
     assert len(calls) == expected
     assert calls[0] == query
     key = 'law_search_queries' if kind == 'law' else 'search_queries'
@@ -170,7 +172,7 @@ def test_expansion_uses_persistent_http_budget(tmp_path, monkeypatch, kind):
         charge_http_request()
         calls.append(query)
         return ProviderResult(status=Status.NOT_FOUND, provider_id=provider.provider_id)
-    monkeypatch.setattr(provider, 'search', search)
+    monkeypatch.setattr(provider, 'search_with_context' if kind == 'law' else 'search', search)
     query = '房東押金' if kind == 'law' else '法院如何處理房東押金'
     run = service.create_run(query, mode=DataMode.OFFICIAL_ONLY, depth=ResearchDepth.QUICK)
     service.continue_run(run.run_id, 'understand')

@@ -9,7 +9,7 @@ import unicodedata
 from alr_tw.providers.official.law_aliases import ALIAS_VERSION
 
 PREPARATION_VERSION = "alr-tw.query-preparation/v1"
-LEXICON_VERSION = "alr-tw.search-terms/v1"
+LEXICON_VERSION = "alr-tw.search-terms/v3"
 MAX_QUERY_CODE_POINTS = 16_384
 MAX_QUERY_BYTES = 65_536
 MAX_EXPANSIONS = 6  # Includes the unmodified original query.
@@ -35,6 +35,20 @@ TERMS = (
     ("監護權", "會面交往", "related"),
     ("罰單", "行政救濟", "related"),
 )
+# Literal topic spans support keyword-only law searches when a natural-language
+# question is not a catalog substring. These spans are neither synonyms nor
+# assertions that a particular law applies. Keep the older expansion table and
+# external search suggestions unchanged.
+CORE_TERMS = (
+    "資遣費", "預告工資", "預告", "終止勞動契約", "勞動契約", "退休金", "特別休假",
+    "職業災害", "勞工保險", "就業保險", "育嬰留職停薪", "競業禁止",
+)
+_LABOR_CONTEXT = (
+    "雇主", "勞工", "勞動契約", "資遣", "工資", "解僱", "離職", "退休",
+)
+# Reviewed discovery relation, not a law/section applicability map. Keep these
+# suggestions out of external search queries and preserve all original facts.
+_TERMINATION_CUES = re.compile(r"裁員|解僱|資遣(?!費)")
 _WEIGHTS = {"equivalent": 0.9, "approximate": 0.6, "related": 0.3}
 _NUM = r"[0-9〇零一二兩三四五六七八九十百千]{1,8}"
 _LAW = re.compile(rf"[\u3400-\u9fff]{{1,30}}(?:法|條例|規則|辦法)第\s*{_NUM}(?:之{_NUM})?\s*條")
@@ -157,6 +171,20 @@ def prepare_query(query: str, *, as_of_date: date | None = None) -> dict[str, An
     exact = _EXACT.search(unicodedata.normalize('NFKC', original)) is not None
     terms: list[dict[str, Any]] = [{'surface': surface, 'term': term, 'relation': relation, 'weight': _WEIGHTS[relation]}
              for surface, term, relation in TERMS if surface in original]
+    core_terms: list[dict[str, Any]] = [
+        {'surface': term, 'term': term, 'relation': 'surface', 'weight': 0.6}
+        for term in CORE_TERMS if term in original and (
+            term != '預告' or ('預告工資' not in original
+                              and any(context in original for context in _LABOR_CONTEXT))
+        )
+    ]
+    termination_cue = _TERMINATION_CUES.search(original)
+    related_terms: list[dict[str, Any]] = []
+    if termination_cue and '終止勞動契約' not in original:
+        related_terms.append({
+            'surface': termination_cue.group(0), 'term': '終止勞動契約',
+            'relation': 'related', 'weight': _WEIGHTS['related'],
+        })
     queries = [{'query': original, 'relation': 'original', 'weight': 1.0}]
     warnings = []
     if exact:
@@ -174,23 +202,26 @@ def prepare_query(query: str, *, as_of_date: date | None = None) -> dict[str, An
             seen.add(expanded)
             queries.append({'query': expanded, 'relation': item['relation'], 'weight': item['weight']})
     law_queries = [queries[0]]
-    for item in terms:
+    for item in terms + core_terms + related_terms:
         if exact or len(original) > MAX_EXPANDED_LENGTH:
             break
         if len(law_queries) == MAX_EXPANSIONS:
             break
+        if item['term'] == '勞動契約' and '終止勞動契約' in original:
+            continue  # Preserve the narrower literal facet without searching its substring again.
         if item['term'] not in {row['query'] for row in law_queries}:
             law_queries.append({'query': item['term'], 'surface': item['surface'],
                                 'relation': item['relation'], 'weight': item['weight']})
-    ambiguous = (any(item['relation'] != 'equivalent' for item in terms)
+    ambiguous = (any(item['relation'] != 'equivalent' for item in terms + related_terms)
                  or any(word in original for word in ('兩種', '多種', '歧義', '不確定')))
     temporal = time_hints(original, as_of_date)
     return {'schema_version': PREPARATION_VERSION, 'lexicon_version': LEXICON_VERSION,
             'law_alias_version': ALIAS_VERSION, 'original_query': original,
-            'exact_citation': exact, 'term_candidates': terms, 'search_queries': queries,
+            'exact_citation': exact, 'term_candidates': terms + core_terms + related_terms, 'search_queries': queries,
             'law_search_queries': law_queries,
             'requires_clarification': ambiguous or temporal['requires_clarification'],
             'clarification_guidance': '近似與相關詞不是同義詞；確認詞義、研究範圍與事件時點後再採用。',
             'time_hints': temporal, 'warnings': sorted(set(warnings)),
             'candidate_only': True, 'answer_authorized': False,
-            'execution_policy': 'original-first; official-only fallback; stop on results or error; shared run budget'}
+            'execution_policy': ('original-first; bounded official law facets with round-robin locators; '
+                                 'other search stops on results; stop on error; shared run budget')}

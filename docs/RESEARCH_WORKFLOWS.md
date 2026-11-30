@@ -1,6 +1,6 @@
 # 快速查案與草稿驗證
 
-> 適用版本：v1.0.0（套件 `1.0.0`）；功能與限制見 [1.0 說明](V1_RELEASE.md)。
+> 適用版本：v1.0.1（套件 `1.0.1`）；功能與限制見 [1.0.1 功能與限制](V101_RELEASE.md)。
 
 
 這兩條流程共用 MCP 的工具權限、官方查證與答案驗證規則。
@@ -27,7 +27,7 @@ alr-tw quick-research --query '請查找定型化契約條款效力的相關裁�
 |---|---|
 | `data.run_id` | 後續讀取進度、驗證草稿時使用同一編號 |
 | `data.state.workflow_guidance` | 繁中進度、缺少項目與下一步；沒有法律答案 |
-| `data.state.research_brief` | 已驗證材料定位、研究步驟與阻擋原因 |
+| `data.state.research_brief` | v2 分列具主題線索／明確指定的來源與待核對來源；兩組均已核對來源身分，並附研究步驟及阻擋原因 |
 | `data.evidence_bundle.items` | 完成流程時提供的有限證據段落；保留每段的 `evidence_id` |
 | `data.stop_reason` | 判斷已到起草階段、需要重試或步驟預算用完 |
 
@@ -114,7 +114,7 @@ alr-tw validate-draft --run RUN_ID --input draft.json
 
 ## 草稿修訂與本機資料包
 
-先取得同次研究證據，再用 `review-draft` 檢視內部草稿；`complete-research` 接續研究並嚴格驗證。修訂稿使用新的操作編號，舊結果保持不變。資料包匯入、啟用與顧問接線見 [1.0 操作與限制](V1_RELEASE.md)。
+先取得同次研究證據，再用 `review-draft` 檢視內部草稿；`complete-research` 接續研究並嚴格驗證。修訂稿使用新的操作編號，舊結果保持不變。資料包匯入、啟用與顧問接線見 [1.0 功能與限制](V1_RELEASE.md)。
 
 ## 引用定位與起草規則
 
@@ -122,7 +122,7 @@ alr-tw validate-draft --run RUN_ID --input draft.json
 `review-draft` 回傳 `citation_preparation` 的草稿摘要、原位置、候選位置與原因。
 核對摘要後更新原 `claim_bindings` 中對應引用，重新預檢，再以新操作編號完整驗證。
 預檢不自動套用修正，不授權答案；查無、歧義、跨子句及錯誤來源須修稿。
-詳見 [1.0 操作與限制](V1_RELEASE.md) 與 [公開面盤點](V1_RELEASE.md)。
+詳見 [1.0 功能與限制](V1_RELEASE.md) 與 [1.x 契約](V1_CONTRACT.md)。
 
 ## 本機資料包啟用
 
@@ -141,3 +141,12 @@ export ALR_TW_DATA_PACK_KEY_FILE=TRUST_KEY_FILE
 設定包含 `command`（執行檔絕對路徑及參數陣列）、`model` 與 `timeout_seconds`（1–180 秒）。
 模型名稱須在接線程式允許清單內；列名不代表附有該提供者接線或已驗證其服務可用。
 外部程式須遵守既有語意驗證協定；回應只供修稿，不升格證據或授權答案。
+
+## 來源核對與字面相關性
+
+研究摘要 v2 的 verified_sources 只列來源查證通過且具標題／案由主題線索或明確指定的材料；
+pending_relevance_sources 保留僅正文命中或未知關係的已核對來源。兩組都不表示法律相關性已確認。
+source_verification_passed_count 是兩組總數，個別計數及省略數各自計算；source_tier 顯示來源層級。
+relevance_status 的 lexical_match 僅表示有限字面線索匹配；unconfirmed 不代表已證明無關。
+relevance_score 為排序序位，不是機率。relevance_confirmed 與 claim_support_authorized 均為 false；
+主張支持與正式答案仍需同次研究的嚴格驗證。新增欄位不能作為提高來源信任的輸入。

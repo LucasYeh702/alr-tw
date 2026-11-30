@@ -171,7 +171,7 @@ def test_tlr_http_uses_system_truststore(monkeypatch) -> None:
     asyncio.run(
         HttpxTlrTransport()._request(
             "GET",
-            "https://tlr.dr-lawbot.com/v1/search",
+            "https://tlr.dr-legal.com.tw/v1/search",
             None,
             {},
             1,

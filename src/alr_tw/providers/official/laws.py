@@ -11,6 +11,7 @@ import zipfile
 from datetime import UTC, datetime, timedelta
 from typing import Any, Callable
 
+from alr_tw.budget import ACTIVE_BUDGET
 from alr_tw.contracts.providers import (
     ProviderCapabilities,
     ProviderErrorCode,
@@ -383,6 +384,18 @@ class OfficialLawProvider:
         )
 
     async def search(self, query: str, *, limit: int = 10) -> ProviderResult:
+        return await self.search_with_context(query, ranking_query=query, limit=limit)
+
+    async def search_with_context(
+        self, query: str, *, ranking_query: str, limit: int = 10,
+    ) -> ProviderResult:
+        """Match a discovery term and rank candidates in the original context."""
+        # Import lazily: query preparation also uses the official alias policy.
+        from alr_tw.research.relevance import score_relevance
+
+        scope = ACTIVE_BUDGET.get()
+        if scope is not None:
+            scope.check()
         loaded = await self.load()
         if loaded.status == ProviderResultStatus.ERROR:
             return loaded
@@ -392,31 +405,74 @@ class OfficialLawProvider:
         )
         if not needle:
             raise ValueError("query is required")
-        matches: list[dict[str, Any]] = []
-        for law in self._laws:
+        result_limit = max(1, min(limit, 50))
+        # Keep only bounded law/article candidates while scanning the bounded
+        # official snapshot. Catalog order must not decide which topics win.
+        ranked_matches: list[tuple[int, int, int, dict[str, Any],
+                                   list[tuple[int, int, dict[str, str]]]]] = []
+        for law_index, law in enumerate(self._laws):
+            if scope is not None:
+                scope.check()
             name = str(law.get("LawName", ""))
             articles = law.get("LawArticles", [])
-            content_match = any(
-                needle in str(article.get("ArticleContent", ""))
-                for article in articles
-                if isinstance(article, dict)
-            )
-            if needle in name or content_match:
-                matches.append(
-                    {
-                        "law_name": name,
-                        "official_url": law.get("LawURL"),
-                        "repealed": bool(law.get("LawAbandonNote")),
-                    }
-                )
-                if len(matches) >= max(1, min(limit, 50)):
-                    break
+            name_match = needle in name
+            content_match = False
+            title_hint = score_relevance(ranking_query, name) if name_match else None
+            best_score = int(title_hint["score"]) if title_hint is not None else 0
+            ranked_articles: list[tuple[int, int, dict[str, str]]] = []
+            for article_index, article in enumerate(articles):
+                if scope is not None:
+                    scope.check()
+                if not isinstance(article, dict):
+                    continue
+                content = str(article.get("ArticleContent", ""))
+                if needle in content:
+                    content_match = True
+                    score = int(score_relevance(ranking_query, name + "\n" + content)["score"])
+                    best_score = max(best_score, score)
+                    article_no = self.normalize_article_no(str(article.get("ArticleNo", "")))
+                    locator = {"law_name": name, "article_no": article_no}
+                    if (re.fullmatch(r"\d+(?:-\d+)*", article_no)
+                            and all(row[2] != locator for row in ranked_articles)):
+                        ranked_articles.append((score, article_index, locator))
+                        ranked_articles.sort(key=lambda row: (-row[0], row[1]))
+                        del ranked_articles[5:]
+            if name_match or content_match:
+                if scope is not None:
+                    scope.check()
+                title_hint = title_hint or score_relevance(ranking_query, name)
+                # Reviewed subject vocabulary in a law's own title outranks
+                # incidental body mentions in another law. This is a retrieval
+                # clue, not a legal applicability or primary-authority verdict.
+                subject_priority = 2 if any(len(term) >= 3 for term in title_hint["matched_terms"]) else 1
+                match = {"law_name": name, "official_url": law.get("LawURL"),
+                         "repealed": bool(law.get("LawAbandonNote"))}
+                ranked_matches.append((subject_priority, best_score, law_index, match, ranked_articles))
+                ranked_matches.sort(key=lambda row: (-row[0], -row[1], row[2]))
+                del ranked_matches[result_limit:]
+        matches = [row[3] for row in ranked_matches]
+        ranked_locators = sorted(
+            [(priority, score, law_index, article_index, locator)
+             for priority, _, law_index, _, articles in ranked_matches
+             for score, article_index, locator in articles],
+            key=lambda row: (-row[0], -row[1], row[2], row[3]),
+        )
+        article_locators: list[dict[str, str]] = []
+        for _, _, _, _, locator in ranked_locators:
+            if locator not in article_locators:
+                article_locators.append(locator)
+            if len(article_locators) == 5:
+                break
+        if scope is not None:
+            scope.check()
         return ProviderResult(
             status=ProviderResultStatus.FOUND if matches else ProviderResultStatus.NOT_FOUND,
             provider_id=self.provider_id,
             error_code=None if matches else ProviderErrorCode.OFFICIAL_SOURCE_NOT_FOUND,
             coverage_complete=True,
-            metadata={"matches": matches,
+            metadata={"matches": matches, "article_locators": article_locators,
+                      "article_locators_candidate_only": True,
+                      "lexical_ranking_candidate_only": True,
                       **({"name_resolution": resolution} if resolution else {})},
         )
 

@@ -551,6 +551,17 @@ def execute_bounded_counter_authority(
             continue
 
         candidates = list(result.candidates)[: plan.scope.max_candidates_per_query]
+        from alr_tw.research.relevance import judgment_relevance
+
+        def candidate_order(candidate: ProviderCandidate) -> tuple[int, int]:
+            hint = judgment_relevance(
+                item.text, title=candidate.title or "",
+                case_reason=candidate.metadata.get("case_reason", ""),
+                excerpt=candidate.excerpt or "",
+            )
+            return (-hint["priority"], -hint["score"])
+
+        candidates.sort(key=candidate_order)
         verified_for_query: list[str] = []
         evidence_for_query: list[str] = []
         candidate_ids: list[str] = []

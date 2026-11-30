@@ -1,9 +1,9 @@
 # Public / Private Boundary
 
-> 適用版本：v1.0.0（套件 `1.0.0`）；功能與限制見 [1.0 說明](V1_RELEASE.md)。
+> 適用版本：v1.0.1（套件 `1.0.1`）；功能與限制見 [1.0.1 功能與限制](V101_RELEASE.md)。
 
 
-## v1.0.0 public boundary
+## v1.0.1 public boundary
 
 ALR-TW is an independent, public-safe provider-neutral harness. The public
 package contains provider contracts, stateless validators, deterministic trust

@@ -213,7 +213,8 @@ def test_get_state_exposes_safe_research_brief_for_large_evidence_set(
     assert authorization["preview_complete"] is False
     assert state["research_brief"]["answer_authorized"] is False
     assert state["research_brief"]["safe_to_present"] is False
-    assert state["research_brief"]["verified_source_count"] == 1
+    assert state["research_brief"]["source_verification_passed_count"] == 1
+    assert state["research_brief"]["pending_relevance_source_count"] == 1
     assert "answer_text" not in state["research_brief"]
 
 

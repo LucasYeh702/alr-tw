@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+- Change the default TLR REST endpoint to `https://tlr.dr-legal.com.tw`, preserve explicit endpoint overrides, and send an optional Bearer API key. Ordinary judgment search retains official fallback on HTTP 401.
+- Accumulate bounded law-search facets, use the original question for ranking, and prioritize official catalog content matches for exact verification.
+- Rerank judgment candidates by topic cues before verification and separate relevance-pending verified sources in the v2 research brief. Provider-neutral, server-owned evidence and the ordinary and conditional drafting boundaries still apply.
+- Harden local formal docket resolution and align draft preflight normalization with final validation while preserving original-text annotation offsets.
+- See the [1.0.1 release notes](docs/V101_RELEASE.md) and [upgrade guide](docs/V1_UPGRADE.md).
+
 ## 1.0.0 - 2026-10-01
 
 - Define the stable 1.x MCP and CLI contract and bounded support matrix.

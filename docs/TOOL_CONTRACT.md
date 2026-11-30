@@ -1,9 +1,9 @@
 # ALR-TW Tool Contract
 
-> 適用版本：v1.0.0（套件 `1.0.0`）；功能與限制見 [1.0 說明](V1_RELEASE.md)。
+> 適用版本：v1.0.1（套件 `1.0.1`）；功能與限制見 [1.0.1 功能與限制](V101_RELEASE.md)。
 
 
-## v1.0.0 interoperability tools
+## v1.0.1 interoperability tools
 
 | Tool | Required input | Contract |
 |---|---|---|
@@ -25,7 +25,7 @@ hash、`official=true` 或 client trust attestation。整份 analysis 固定為
 `issue_limited` 固定附帶 scope qualification。每個議題都要有 normative
 source，確定的 `met`／`not_met` 結論另須 fact 或 eligible evidence；民法
 每個 element 必須有一筆 burden-of-proof record。
-v1.0.0 另允許五個 issue-oriented 分支攜帶 issue-level
+v1.0.1 另允許五個 issue-oriented 分支攜帶 issue-level
 `burden_of_proof`、`defenses`、branch-specific `procedural_posture` 與
 `refusal_constraints`；民法分支沿用 element-level burden／defense schema。
 這些仍是 `untrusted_client_proposal`，server 會把其 source、fact、evidence
@@ -48,7 +48,7 @@ structure and trust decision，不是 final-answer decision，且固定：
 explicit-allowlist synthetic fixture provider；live context 未確認時 fail
 closed。
 
-## v1.0.0 provider-neutral applicability and source contracts
+## v1.0.1 provider-neutral applicability and source contracts
 
 除 MCP research tools 外，公開套件提供可替換的 provider contracts／facades：
 
@@ -64,12 +64,12 @@ repo 不附行政函釋 corpus、官方 connector、index 或 production 參數�
 server-owned source 與 evidence 的信任層級仍由既有 verification／finalization
 gates 決定。
 
-v1.0.0 另公開 `CandidateRecallProvider` 與 `LineageCandidateProvider` runtime
+v1.0.1 另公開 `CandidateRecallProvider` 與 `LineageCandidateProvider` runtime
 protocols。`ProviderSet.candidate_recall`／`lineage_candidates` 是主要注入點；
 `tlr` 欄位只保留 v0.11 constructor compatibility。無論使用哪一個候選 provider，
 其 source、excerpt 或 history 仍不得直接成為 claim evidence。
 
-## v1.0.0 provider contracts
+## v1.0.1 provider contracts
 
 `HistoricalLawQuery`／`HistoricalLawResolution`／
 `validate_server_historical_law` 提供立法院／其他官方歷史法規 provider 的
@@ -84,7 +84,7 @@ adapter，不內建立法院 endpoint、token、資料庫、索引或 production
 metadata issuer、source promoter、完整時點 scope 或法條版本時，結果維持
 blocked／qualified，不能宣稱歷史法規已確認。
 
-## v1.0.0 semantic-verifier plugin contract
+## v1.0.1 semantic-verifier plugin contract
 
 公開套件提供 `alr-tw.semantic-verifier-request/v1`、
 `alr-tw.semantic-verifier-result/v1` 與
@@ -100,7 +100,7 @@ schema 錯誤、foreign／stale reference 或 authority sentinel 偽造一律
 blocked，不會被解讀為 `uncertain` 或 scoped absence。核心 runtime 不依賴
 任何模型、prompt、embedding 或 semantic provider。
 
-## v1.0.0 provider conformance and optional sidecar boundary
+## v1.0.1 provider conformance and optional sidecar boundary
 
 validate_provider_conformance 對 common ProviderResult 執行同一套
 provider-neutral gate：server_source_ids、server_evidence_ids 與對應
@@ -132,7 +132,7 @@ credentials、private data 與 deployment parameters 均不得 bundled；公開 
 
 詳見 [Agent-neutral interoperability contract](INTEROPERABILITY_CONTRACT.md)。
 
-## v1.0.0 MCP tool profiles
+## v1.0.1 MCP tool profiles
 
 MCP tool exposure 與 provider data mode 分開建模，但在沒有明示 override 時使用
 安全預設。Session 啟動時只解析一次設定，後續 `tools/list`、`tools/call` 與
@@ -151,7 +151,7 @@ fail closed。工具若不在 active profile，不只從 `tools/list` 隱藏；�
 `available_mcp_tool_names` 是 machine-readable discovery metadata，不是 evidence
 或 trust decision。
 
-## v1.0.0 server-managed tools
+## v1.0.1 server-managed tools
 
 | Tool | Required input | Contract |
 |---|---|---|
@@ -160,7 +160,7 @@ fail closed。工具若不在 active profile，不只從 `tools/list` 隱藏；�
 | `review_legal_draft` | `run_id`, `answer_text`, `claim_bindings` | 唯讀內部草稿及來源標註；不改變研究狀態或最終答案權限 |
 | `complete_legal_research` | `run_id`, `answer_text`, `claim_bindings`, `operation_id` | 接續最多 `max_steps`（1–32）研究步驟後嚴格驗證；修稿須用新操作編號，舊結果不可覆寫 |
 | `continue_legal_research` | `run_id`, `operation_id` | 原子執行一個 obligation；相同 operation id 回相同結果 |
-| `get_legal_research_state` | `run_id` | 唯讀；無 provider call、無 TTL extension；內含 `research_brief`，只列已驗證來源 locator、義務進度、blocker 與安全下一步，固定 `answer_authorized=false`、`safe_to_present=false` |
+| `get_legal_research_state` | `run_id` | 唯讀；無 provider call、無 TTL extension；內含 v2 `research_brief`，分列主列表與關係待核對的已驗證來源定位、義務進度、blocker 與安全下一步，固定 `answer_authorized=false`、`safe_to_present=false` |
 | `get_legal_research_finalization` | `run_id` | 回傳 server-owned `research_sufficiency`、Coverage v2、可選 provider snapshot receipts、answer mode、blockers 與 qualifications；這是 pre-draft／`safe_to_draft` 姿態，不授權呈現答案；structured refusal 由答案驗證拒答路徑回傳 |
 | `lookup_legal_source` | `text` | 精確來源 lookup；可選 run/operation linkage；`claim_verified=false` |
 | `inspect_judgment_lineage` | `run_id`, 六段 `jid`, `operation_id`；可選 `max_related_nodes`（1–20，預設 8） | 對同一 run 已驗證裁判讀取 TLR database-recorded `upper/lower` 歷審 metadata，再由官方 provider 逐節點驗證及分類主文；輸出永遠不以查無上級審證明確定，也不執行前後審見解的語義比較 |
@@ -199,6 +199,17 @@ allowlist。完整可引用 passage 集合由 `evidence_authorization.authorized
 exact lookup；`client_assisted` 仍以精確 locator 為首選。法規關鍵字搜尋結果本身不會
 自動升格為 evidence。
 
+沒有明示法條時，法規探索最多執行六個搜尋面向，每面向最多接收五個條文定位，
+去重後輪流選取總計最多八個定位精確查證。可選的
+`search_with_context(query, ranking_query=..., limit=...)` 將檢索詞與原問題排序語境分開；
+舊提供者仍使用 `search`。錯誤、部分結果、來源不符或研究預算耗盡會停止探索；
+上述法規限額不改變 `max_judgment_verifications` 的 1–5 件裁判限制。
+
+`research_brief` v2 兩組來源各最多 64 筆。`verified_source_count` 是主列表總數，
+`pending_relevance_source_count` 是待核對組總數；各組另有 `omitted_*_source_count`。
+全部來源查證通過的總數應讀 `source_verification_passed_count`，不能沿用 v1 的計數語義。
+兩組的 `relevance_confirmed` 與 `claim_support_authorized` 均為 false。
+
 `inspect_judgment_lineage` 只接受該 run 內仍新鮮且已驗證的 root judgment。
 TLR 的 `case_history` 不會建立 source 或 evidence；關聯節點須經官方 provider
 identity match 後才可持久化。confirmed reversal 需要 TLR 上級審廢棄標記與
@@ -219,10 +230,10 @@ All MCP tool results are wrapped in:
 }
 ```
 
-## v1.0.0 answer validation
+## v1.0.1 answer validation
 
 `claim_bindings` 是 optional array；每筆包含 `claim_id`、`claim_text`、
-`claim_type`、`importance`、至少一個同 run 的 `evidence_ids`，以及 v1.0.0
+`claim_type`、`importance`、至少一個同 run 的 `evidence_ids`，以及 v1.0.1
 可選的 `issue_ids` 與 `citation_occurrences`。允許的 `claim_type` 是
 `law_rule`、`court_view`、`disposition`、`fact`、`procedure`、`limitation`。
 
@@ -254,7 +265,7 @@ qualification；`refusal_only` 只允許答案驗證拒答路徑回 structured r
 fixture 不能支撐法律答案，counter `not_found_in_scope` 不能證明全球不存在
 反面見解或實務一致。
 
-v1.0.0 內建 `ResearchService` 會為同一 run 中通過官方／可信快取閘門的精確
+v1.0.1 內建 `ResearchService` 會為同一 run 中通過官方／可信快取閘門的精確
 source／evidence 集合簽發並持久化 provider-neutral snapshot receipt；finalization
 從 server-owned store 讀取並重算 binding，不接受 caller 自我認證。receipt 完整、
 未過期且其餘閘門均通過時才可回 `ordinary`；缺失最高為 `conditional`，跨 run、
@@ -389,5 +400,14 @@ and can be used by clients to decide whether human review is needed.
 
 `get_legal_research_capabilities.workflow_guidance.drafting` 提供完整規則，
 `execute_legal_research` 到起草階段及 `review_legal_draft` 同步提供；研究狀態只附規則參照。
-`review_legal_draft.citation_preparation` 提供唯讀位置提案，詳見 [1.0 操作與限制](V1_RELEASE.md)。
+`review_legal_draft.citation_preparation` 提供唯讀位置提案，詳見 [1.0 功能與限制](V1_RELEASE.md)。
 所有指引與位置提案維持 `answer_authorized=false`，原輸入不會靜默修正。
+
+## 來源核對與字面相關性
+
+研究摘要 v2 的 verified_sources 只列來源查證通過且具標題／案由主題線索或明確指定的材料；
+pending_relevance_sources 保留僅正文命中或未知關係的已核對來源。兩組都不表示法律相關性已確認。
+source_verification_passed_count 是兩組總數，個別計數及省略數各自計算；source_tier 顯示來源層級。
+relevance_status 的 lexical_match 僅表示有限字面線索匹配；unconfirmed 不代表已證明無關。
+relevance_score 為排序序位，不是機率。relevance_confirmed 與 claim_support_authorized 均為 false；
+主張支持與正式答案仍需同次研究的嚴格驗證。新增欄位不能作為提高來源信任的輸入。

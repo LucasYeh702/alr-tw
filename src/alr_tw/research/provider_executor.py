@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from alr_tw.budget import bounded_provider
 from alr_tw.research.query_preparation import prepare_query
+from alr_tw.research.relevance import judgment_relevance
 from alr_tw.research.drafting_rules import lineage_guidance
 from alr_tw.contracts.providers import (
     CandidateRecallProvider,
@@ -40,6 +41,7 @@ from alr_tw.contracts.sources import (
     TrustStatus,
 )
 from alr_tw.providers.local_portal import JudgmentProviderPort
+from alr_tw.providers.law_search import search_law_with_context
 from alr_tw.providers.official import (
     OfficialConstitutionalProvider,
     OfficialJudgmentProvider,
@@ -171,7 +173,17 @@ class ProviderObligationExecutor:
                     "error_code": loaded.error_code.value if loaded.error_code else None,
                     "claim_verified": False,
                 }
-        law_citations = _run(self.providers.laws.resolve_citations(text, limit=1))
+        # A standalone judgment identifier needs no law catalog or network
+        # discovery. Mixed text keeps the existing law-resolution precedence.
+        formal_identifier = OfficialJudgmentProvider.normalize_formal_citation(text)
+        exact_judgment = (
+            OfficialJudgmentProvider.normalize_jid(text) is not None
+            or (formal_identifier is not None and formal_identifier.court_code is not None)
+        )
+        law_citations = (
+            [] if exact_judgment
+            else _run(self.providers.laws.resolve_citations(text, limit=1))
+        )
         if law_citations:
             law_name, article_no = law_citations[0]
 
@@ -520,6 +532,69 @@ class ProviderObligationExecutor:
         for lookup_text in lookup_texts:
             citations.extend(_run(self.providers.laws.resolve_citations(lookup_text, limit=5)))
         citations = list(dict.fromkeys(citations))
+        discovered_locator_count = 0
+        discovery_attempt_count = 0
+        discovery_candidate_count = 0
+        discovery_incomplete = False
+        if not citations and not client_assisted:
+            locator_groups: list[list[tuple[str, str]]] = []
+            for suggestion in prepare_query(run.query, as_of_date=run.as_of_date)["law_search_queries"]:
+                result = _run(search_law_with_context(
+                    self.providers.laws, suggestion["query"], ranking_query=run.query, limit=10,
+                ))
+                calls.append(self._provider_call(result))
+                discovery_attempt_count += 1
+                # Stop the whole discovery batch on a failed/foreign response;
+                # do not continue into exact lookups after a provider failure.
+                if (result.provider_id != self.providers.laws.provider_id
+                        or result.status not in {ProviderResultStatus.FOUND, ProviderResultStatus.NOT_FOUND}
+                        or (result.status is ProviderResultStatus.FOUND and result.error_code is not None)
+                        or (result.status is ProviderResultStatus.NOT_FOUND and result.error_code not in {
+                            None, ProviderErrorCode.OFFICIAL_SOURCE_NOT_FOUND, ProviderErrorCode.OFFICIAL_NOT_FOUND,
+                        })):
+                    discovery_incomplete = True
+                    warnings.append("LAW_DISCOVERY_INCOMPLETE")
+                    locator_groups.clear()
+                    break
+                if (result.status is ProviderResultStatus.FOUND and result.error_code is None
+                        and result.provider_id == self.providers.laws.provider_id):
+                    group: list[tuple[str, str]] = []
+                    raw_locators = result.metadata.get("article_locators", [])
+                    if isinstance(raw_locators, list):
+                        for item in raw_locators[:5]:
+                            if not isinstance(item, dict):
+                                continue
+                            name, article = item.get("law_name"), item.get("article_no")
+                            if (isinstance(name, str) and 0 < len(name) <= 120
+                                    and isinstance(article, str)
+                                    and re.fullmatch(r"\d{1,6}(?:-\d{1,6}){0,3}", article)):
+                                pair = (name, article)
+                                if pair not in group:
+                                    group.append(pair)
+                    if group:
+                        locator_groups.append(group)
+            discovery_candidate_count = len({pair for group in locator_groups for pair in group})
+            # Each facet gets one distinct candidate per round. Skip candidates
+            # already offered by another facet so one keyword cannot consume
+            # the entire exact-verification allowance before later facets.
+            positions = [0] * len(locator_groups)
+            while len(citations) < 8:
+                selected = False
+                for index, group in enumerate(locator_groups):
+                    while positions[index] < len(group) and group[positions[index]] in citations:
+                        positions[index] += 1
+                    if positions[index] < len(group):
+                        citations.append(group[positions[index]])
+                        positions[index] += 1
+                        selected = True
+                    if len(citations) == 8:
+                        break
+                if not selected:
+                    break
+            discovered_locator_count = len(citations)
+            # Search is only discovery: every locator goes through exact_lookup below.
+            if len(calls) > 1:
+                warnings.append("BOUNDED_QUERY_EXPANSION_CANDIDATE_ONLY")
         if citations:
             for law_name, article_no in citations:
 
@@ -542,19 +617,11 @@ class ProviderObligationExecutor:
                 if result.status != ProviderResultStatus.FOUND:
                     warnings.append(result.error_code.value if result.error_code else result.status.value)
         else:
-            if client_assisted:
-                warnings.append("CLIENT_ASSISTED_LAW_LOCATOR_UNRESOLVED")
-            else:
-                for suggestion in prepare_query(run.query, as_of_date=run.as_of_date)["law_search_queries"]:
-                    result = _run(self.providers.laws.search(suggestion["query"], limit=10))
-                    calls.append(self._provider_call(result))
-                    # Failed searches are not invitations to amplify requests.
-                    if result.status != ProviderResultStatus.NOT_FOUND:
-                        break
-                if len(calls) > 1:
-                    warnings.append("BOUNDED_QUERY_EXPANSION_CANDIDATE_ONLY")
-                warnings.append("LAW_KEYWORD_RESULTS_REQUIRE_EXACT_LOOKUP")
+            warnings.append("CLIENT_ASSISTED_LAW_LOCATOR_UNRESOLVED" if client_assisted
+                            else "LAW_KEYWORD_RESULTS_REQUIRE_EXACT_LOOKUP")
         limitations = list(run.coverage.limitations)
+        if discovery_incomplete:
+            limitations.append("LAW_DISCOVERY_INCOMPLETE")
         if not citations:
             limitations.append(
                 "CLIENT_ASSISTED_LAW_LOCATOR_UNRESOLVED"
@@ -579,6 +646,13 @@ class ProviderObligationExecutor:
                 "discovery_mode": run.responsibility.discovery_mode.value,
                 "registered_locator_count": len(plan_locators),
                 "resolved_citation_count": len(citations),
+                "discovered_locator_count": discovered_locator_count,
+                "discovery_attempt_count": discovery_attempt_count,
+                "discovery_candidate_count": discovery_candidate_count,
+                "discovery_truncated": discovery_candidate_count > discovered_locator_count,
+                "discovery_incomplete": discovery_incomplete,
+                "discovery_candidate_only": True,
+                "discovery_verification_limit": 8,
             },
             updates={"coverage": coverage},
         )
@@ -841,7 +915,24 @@ class ProviderObligationExecutor:
             if identity is not None:
                 resolved.append(identity)
 
+        direct_keys = {item.dedupe_key for item in resolved if item.candidate is None}
         targets = rank_and_dedupe_judgment_identities(resolved, query=run.query)
+        # Keep direct locators first; rerank the remaining bounded candidate pool
+        # before spending exact-verification requests. A lexical hint is not support.
+        relevance_hints = {
+            target.dedupe_key: judgment_relevance(
+                run.query, title=target.candidate.title or "",
+                case_reason=target.candidate.metadata.get("case_reason", ""),
+                excerpt=target.candidate.excerpt or "",
+            )
+            for target in targets if target.candidate is not None
+        }
+        relevance_scores = {key: hint["score"] for key, hint in relevance_hints.items()}
+        targets.sort(key=lambda target: (
+            target.dedupe_key not in direct_keys,
+            -relevance_hints.get(target.dedupe_key, {}).get("priority", 0),
+            -relevance_scores.get(target.dedupe_key, 0),
+        ))
         direct_count = int(bool(direct or self._formal_citation_from_text(run.query)))
         candidate_count = len(candidates) + direct_count
         resolved_count = len(resolved)
@@ -1006,6 +1097,8 @@ class ProviderObligationExecutor:
         verification_summary = {
             "candidate_count": candidate_count,
             "resolved_count": resolved_count,
+            "relevance_policy": "bounded_lexical_rerank_not_claim_support",
+            "lexical_match_count": sum(value > 0 for value in relevance_scores.values()),
             "attempted_count": len(attempted_targets),
             "verified_source_count": source_count,
             "eligible_evidence_count": evidence_count,

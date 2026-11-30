@@ -677,8 +677,16 @@ def test_official_law_run_promotes_evidence_and_validates(tmp_path: Path) -> Non
     assert validation["safe_to_present"] is True
 
 
-def test_tlr_unavailable_downgrades_to_official_only(tmp_path: Path) -> None:
-    transport = TlrFixtureTransport(TlrHttpResponse(503, {"detail": "busy"}))
+@pytest.mark.parametrize(
+    ("status_code", "expected_calls"),
+    [(401, 1), (503, 2)],
+)
+def test_tlr_unavailable_downgrades_to_official_only(
+    status_code: int,
+    expected_calls: int,
+    tmp_path: Path,
+) -> None:
+    transport = TlrFixtureTransport(TlrHttpResponse(status_code, {"detail": "unavailable"}))
     service = _service(
         tmp_path,
         tlr=TlrSemanticRecallProvider(transport=transport, max_retries=1),
@@ -693,7 +701,7 @@ def test_tlr_unavailable_downgrades_to_official_only(tmp_path: Path) -> None:
     stored = service.get_run(run.run_id)
 
     assert stored is not None
-    assert transport.calls == 2
+    assert transport.calls == expected_calls
     assert stored.effective_mode is DataMode.OFFICIAL_ONLY
     assert stored.semantic_recall_degraded is True
     assert stored.judgment_recall_incomplete is True
